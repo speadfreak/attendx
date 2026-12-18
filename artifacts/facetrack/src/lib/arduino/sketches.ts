@@ -25,6 +25,50 @@ export interface GateSketch {
   commands?: SketchCommand[];
 }
 
+/**
+ * Shared reset-cause diagnostics, spliced into EVERY embedded sketch (and
+ * mirrored in hardware/arduino/*.ino): MCUSR is captured in the .init3
+ * section — which runs BEFORE the Arduino core's init() and before setup(),
+ * so no core can wipe the flags first — mirrored into a .noinit variable
+ * the C runtime never clears, then cleared immediately per the ATmega328P
+ * datasheet's watchdog-safe disable sequence. emitBootLine() must be the
+ * VERY FIRST serial write after every reset: it turns the connect/disconnect
+ * cycling seen in chrome://device-log into a concrete diagnosis (PORF clean
+ * power-on, EXTRF external reset / USB re-enumeration, BORF brown-out =
+ * power or wiring problem, WDRF watchdog). The Arduino Lab parses this line
+ * and surfaces the cause directly on the page.
+ */
+const RESET_CAUSE_SNIPPET = String.raw`// ---- reset-cause diagnostics --------------------------------------------
+// MCUSR capture: .init3 (pre-core) snapshot -> .noinit mirror -> immediate
+// clear, per the ATmega328P datasheet watchdog-safe disable sequence.
+// Boot line emitted by setup() as the FIRST serial write after every reset:
+//   {"event":"boot","reset_cause":"PORF","mcusr":1,"fw":"<sketch>-1.1"}
+uint8_t atxMcusrMirror __attribute__((section(".noinit")));
+void atxCaptureMcusr(void) __attribute__((naked)) __attribute__((section(".init3"))) __attribute__((used));
+void atxCaptureMcusr(void) {
+  atxMcusrMirror = MCUSR;
+  MCUSR = 0;
+}
+
+const char* atxResetCauseName() {
+  if (atxMcusrMirror & _BV(WDRF))  return "WDRF";
+  if (atxMcusrMirror & _BV(BORF))  return "BORF";
+  if (atxMcusrMirror & _BV(EXTRF)) return "EXTRF";
+  if (atxMcusrMirror & _BV(PORF))  return "PORF";
+  return "UNKNOWN";
+}
+
+void emitBootLine(const char* fw) {
+  Serial.print(F("{\"event\":\"boot\",\"reset_cause\":\""));
+  Serial.print(atxResetCauseName());
+  Serial.print(F("\",\"mcusr\":"));
+  Serial.print(atxMcusrMirror);
+  Serial.print(F(",\"fw\":\""));
+  Serial.print(fw);
+  Serial.println(F("\"}"));
+}
+`;
+
 // String.raw keeps the C++ escape sequences (\", \n) byte-exact inside this
 // TypeScript template literal.
 const GATE_GEOFENCE_SOURCE = String.raw`// ============================================================================
@@ -65,6 +109,7 @@ const GATE_GEOFENCE_SOURCE = String.raw`// =====================================
 
 #include <Arduino.h>
 
+${RESET_CAUSE_SNIPPET}
 // ---- pins ------------------------------------------------------------
 const uint8_t PIN_TRIG = 7;
 const uint8_t PIN_ECHO = 8;
@@ -237,6 +282,7 @@ void setup() {
   digitalWrite(PIN_TRIG, LOW);
   digitalWrite(PIN_BUZZ, LOW);
   Serial.begin(9600);
+  emitBootLine("gate-geofence-1.1");   // FIRST serial write: reset-cause evidence
   attachInterrupt(digitalPinToInterrupt(PIN_IR), irIsr, FALLING);
 }
 
@@ -322,6 +368,7 @@ const IR_NODE_SOURCE = String.raw`// ===========================================
 
 #include <Arduino.h>
 
+${RESET_CAUSE_SNIPPET}
 const uint8_t PIN_IR   = 2;   // TSOP31238 -> INT0, active LOW on bursts
 const uint8_t PIN_BUZZ = 5;
 const unsigned long CODE_DEBOUNCE_MS = 400;
@@ -365,6 +412,7 @@ void setup() {
   pinMode(PIN_BUZZ, OUTPUT);
   digitalWrite(PIN_BUZZ, LOW);
   Serial.begin(9600);
+  emitBootLine("ir-receiver-node-1.1");   // FIRST serial write: reset-cause evidence
   attachInterrupt(digitalPinToInterrupt(PIN_IR), irIsr, FALLING);
 }
 
@@ -420,6 +468,7 @@ const FAILSAFE_RELAY_SOURCE = String.raw`// ====================================
 
 #include <Arduino.h>
 
+${RESET_CAUSE_SNIPPET}
 const uint8_t PIN_RELAY = 12;
 const bool RELAY_ACTIVE_HIGH = true;
 const unsigned long HEARTBEAT_MS = 5000;
@@ -469,6 +518,7 @@ void setup() {
   pinMode(PIN_RELAY, OUTPUT);
   relayWrite(false);   // fail-safe default: gate closed
   Serial.begin(9600);
+  emitBootLine("gate-failsafe-relay-1.1");   // FIRST serial write: reset-cause evidence
 }
 
 void loop() {
@@ -516,6 +566,7 @@ const SELF_TEST_SOURCE = String.raw`// =========================================
 
 #include <Arduino.h>
 
+${RESET_CAUSE_SNIPPET}
 const unsigned long BLINK_INTERVAL_MS = 500;
 const uint8_t CMD_BUF_SIZE = 64;
 
@@ -558,6 +609,7 @@ void handleCommand(char* line) {
 void setup() {
   pinMode(LED_BUILTIN, OUTPUT);
   Serial.begin(9600);
+  emitBootLine("board-self-test-1.1");   // FIRST serial write: reset-cause evidence
 }
 
 void loop() {

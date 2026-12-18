@@ -69,6 +69,17 @@ import {
   type SerialPortInfo,
 } from "@/lib/arduino/serial";
 import { BridgeSerialClient, type BridgePortInfo } from "@/lib/arduino/bridge-serial";
+import {
+  RESET_CAUSE_INFO,
+  RECONNECT_MAX_ATTEMPTS,
+  ResetCycleMonitor,
+  backoffDelayMs,
+  parseBootLine,
+  type BootReport,
+  type CycleWarning,
+  type PortCycleKind,
+  type ResetCauseInfo,
+} from "@/lib/arduino/stability";
 import { validateIntelHexForUno } from "@/lib/arduino/hex";
 import { stk500Flash, stk500Identify } from "@/lib/arduino/stk500";
 import { SKETCHES } from "@/lib/arduino/sketches";
@@ -365,6 +376,29 @@ export default function ArduinoPage() {
   const monitorSeqRef = useRef(0);
   const terminalSeqRef = useRef(1_000_000);
 
+  // Ref mirrors so the navigator.serial event handlers never read stale state.
+  const bridgeModeRef = useRef(false);
+  const monitorBaudRef = useRef(monitorBaud);
+  useEffect(() => {
+    bridgeModeRef.current = bridgeMode;
+  }, [bridgeMode]);
+  useEffect(() => {
+    monitorBaudRef.current = monitorBaud;
+  }, [monitorBaud]);
+
+  // ── connection stability: reset-loop detector + boot diagnostics + auto-reconnect ──
+  const cycleMonitorRef = useRef<ResetCycleMonitor | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const reconnectStateRef = useRef<{
+    attempt: number;
+    key: string;
+    device: string;
+    preferredPort: SerialPort | null;
+  } | null>(null);
+  const [cycleWarning, setCycleWarning] = useState<CycleWarning | null>(null);
+  const [bootReport, setBootReport] = useState<(BootReport & { at: Date }) | null>(null);
+  const [reconnecting, setReconnecting] = useState<{ attempt: number; device: string } | null>(null);
+
   // ── sketch lab state ─────────────────────────────────────────────────────
   const [sketchId, setSketchId] = useState<string>(SKETCHES[0]?.id ?? "");
   const [source, setSource] = useState<string>(() => SKETCHES[0]?.source ?? "");
@@ -454,42 +488,8 @@ export default function ArduinoPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ── auto-detect: browsers fire connect/disconnect after a prior grant ────
-  useEffect(() => {
-    const serialApi = navigator.serial;
-    if (!serialApi) return;
-    const onConnect = (event: Event) => {
-      const port = (event as SerialConnectionEvent).port;
-      const info = port.getInfo();
-      void refreshQuickPorts();
-      toast({
-        title: "Arduino plugged in",
-        description: `${describeUsbDevice(info)} detected — hit Connect, or tap its Quick reconnect chip.`,
-      });
-    };
-    const onDisconnect = (event: Event) => {
-      const port = (event as SerialConnectionEvent).port;
-      if (port === portRef.current) {
-        setHasPort(false);
-        setBoard(null);
-        setUsbInfo(null);
-        setDeviceLabel(null);
-        void monitorRef.current?.stop();
-        setMonitorRunning(false);
-        toast({
-          title: "Arduino unplugged",
-          description: "The serial port vanished — reconnect the board and identify again.",
-          variant: "destructive",
-        });
-      }
-    };
-    serialApi.addEventListener("connect", onConnect);
-    serialApi.addEventListener("disconnect", onDisconnect);
-    return () => {
-      serialApi.removeEventListener("connect", onConnect);
-      serialApi.removeEventListener("disconnect", onDisconnect);
-    };
-  }, [refreshQuickPorts, toast]);
+  // (live connect/disconnect handling lives further below, after the
+  //  auto-reconnect machinery is defined — see "live connect/disconnect")
 
   // ── built-in hex probe: /firmware/gate-geofence.hex (may 404) ────────────
   useEffect(() => {
@@ -576,12 +576,196 @@ export default function ArduinoPage() {
       if (queue.length > MONITOR_MAX_LINES) queue.splice(0, queue.length - MONITOR_MAX_LINES);
     }
 
+    // Boot diagnostic (Section 1 firmware contract): every reset now reports
+    // its MCUSR cause as the FIRST serial line. Surface it immediately — BORF
+    // means brown-out (power/wiring), and the banner spells out the fix.
+    const boot = parseBootLine(line.text);
+    if (boot) {
+      setBootReport({ ...boot, at: new Date() });
+      const causeInfo = RESET_CAUSE_INFO[boot.cause];
+      pushLog(
+        `boot diagnostic: ${boot.cause}${boot.mcusr !== null ? ` (MCUSR=0b${boot.mcusr.toString(2).padStart(4, "0")})` : ""}${boot.fw ? ` · fw ${boot.fw}` : ""}`,
+        boot.cause === "BORF" || boot.cause === "WDRF" ? "error" : boot.cause === "PORF" ? "ok" : "warn",
+      );
+      toast({
+        title: causeInfo.headline,
+        description: causeInfo.detail,
+        variant: causeInfo.tone === "danger" ? "destructive" : undefined,
+      });
+      return; // boot lines carry no sensor data — keep mcusr out of the strip chart
+    }
+
     // Any numeric fields → the strip chart.
     const values = extractPlotValues(line.text, parsed.payload);
     if (Object.keys(values).length > 0) {
       setPlot((prev) => mergePlot(prev, values));
     }
+  }, [pushLog, toast]);
+
+  // ── connection stability: cycle tracking + auto-reconnect machinery ─────
+  const getCycleMonitor = useCallback((): ResetCycleMonitor => {
+    if (!cycleMonitorRef.current) cycleMonitorRef.current = new ResetCycleMonitor();
+    return cycleMonitorRef.current;
   }, []);
+
+  /** Feed one navigator.serial device event into the reset-loop detector. */
+  const recordCycle = useCallback(
+    (kind: PortCycleKind, info: SerialPortInfo | null | undefined): void => {
+      const monitor = getCycleMonitor();
+      monitor.record(kind, info);
+      setCycleWarning(monitor.assess());
+    },
+    [getCycleMonitor],
+  );
+
+  const cancelReconnect = useCallback(
+    (reason?: string): void => {
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+      reconnectStateRef.current = null;
+      setReconnecting(null);
+      if (reason) pushLog(reason, "warn");
+    },
+    [pushLog],
+  );
+
+  /**
+   * One auto-reconnect step: prefer the exact SerialPort object that dropped,
+   * fall back to any authorized port with the same USB identity (a board mid
+   * reset-loop re-enumerates with fresh objects), reopen the monitor —
+   * deliberately skipping STK500 identify, because DTR auto-reset pulses
+   * would just kick the bootloader again on an already-unstable board. Keeps
+   * backing off per the ladder (1 s → 2 s → 5 s → 10 s cap) until
+   * RECONNECT_MAX_ATTEMPTS, while the reset-cycle banner keeps warning.
+   */
+  const stepReconnect = useCallback(async (): Promise<void> => {
+    const st = reconnectStateRef.current;
+    if (!st || bridgeModeRef.current) {
+      if (st) reconnectStateRef.current = null;
+      setReconnecting(null);
+      return;
+    }
+    setReconnecting({ attempt: st.attempt, device: st.device });
+    const scheduleNext = (attempt: number): void => {
+      reconnectStateRef.current = { ...st, attempt };
+      setReconnecting({ attempt, device: st.device });
+      reconnectTimerRef.current = window.setTimeout(() => {
+        reconnectTimerRef.current = null;
+        void stepReconnect();
+      }, backoffDelayMs(attempt));
+    };
+    const giveUp = (why: string): void => {
+      reconnectStateRef.current = null;
+      setReconnecting(null);
+      pushLog(
+        `auto-reconnect gave up on ${st.device} after ${RECONNECT_MAX_ATTEMPTS} attempts${why ? ` — ${why}` : ""}. Hit Connect Arduino (or a Quick reconnect chip) once the board is stable.`,
+        "error",
+      );
+    };
+    const authorized = await listAuthorizedPorts();
+    const target =
+      (st.preferredPort && authorized.includes(st.preferredPort) ? st.preferredPort : null) ??
+      authorized.find((p) => ResetCycleMonitor.keyForPort(p.getInfo()) === st.key) ??
+      null;
+    if (!target) {
+      const nextAttempt = st.attempt + 1;
+      if (nextAttempt > RECONNECT_MAX_ATTEMPTS) {
+        giveUp("the board has not come back on the bus");
+        return;
+      }
+      scheduleNext(nextAttempt);
+      return;
+    }
+    try {
+      const monitor = monitorRef.current ?? (monitorRef.current = new SerialMonitor());
+      if (monitor.running) await monitor.stop();
+      await monitor.start(target, monitorBaudRef.current, handleMonitorLine, (error) => {
+        setMonitorRunning(false);
+        toast({
+          title: "Monitor stopped",
+          description: error.message || "The serial stream ended unexpectedly.",
+          variant: "destructive",
+        });
+      });
+      portRef.current = target;
+      const info = target.getInfo();
+      setUsbInfo({ usbVendorId: info.usbVendorId, usbProductId: info.usbProductId });
+      setDeviceLabel(st.device);
+      setHasPort(true);
+      setMonitorRunning(true);
+      reconnectStateRef.current = null;
+      setReconnecting(null);
+      pushLog(
+        `auto-reconnected to ${st.device} on attempt ${st.attempt} — monitor restored at ${monitorBaudRef.current} baud`,
+        "ok",
+      );
+    } catch (error) {
+      const nextAttempt = st.attempt + 1;
+      if (nextAttempt > RECONNECT_MAX_ATTEMPTS) {
+        giveUp(error instanceof Error ? error.message : String(error));
+        return;
+      }
+      scheduleNext(nextAttempt);
+    }
+  }, [handleMonitorLine, pushLog, toast]);
+
+  // ── live connect/disconnect: cycle detection, banners, auto-reconnect ─────
+  useEffect(() => {
+    const serialApi = navigator.serial;
+    if (!serialApi) return;
+    const onConnect = (event: Event) => {
+      const port = (event as SerialConnectionEvent).port;
+      const info = port.getInfo();
+      recordCycle("connect", info);
+      void refreshQuickPorts();
+      // Board came back mid auto-reconnect — skip the remaining backoff and
+      // retry right now instead of waiting out the ladder.
+      if (reconnectStateRef.current !== null && reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+        void stepReconnect();
+        return;
+      }
+      toast({
+        title: "Arduino plugged in",
+        description: `${describeUsbDevice(info)} detected — hit Connect, or tap its Quick reconnect chip.`,
+      });
+    };
+    const onDisconnect = (event: Event) => {
+      const port = (event as SerialConnectionEvent).port;
+      const info = port.getInfo();
+      recordCycle("disconnect", info);
+      if (port !== portRef.current) return; // an authorized port we are not using
+      const device = deviceLabel ?? describeUsbDevice(info);
+      setHasPort(false);
+      setBoard(null);
+      setUsbInfo(null);
+      setDeviceLabel(null);
+      void monitorRef.current?.stop();
+      setMonitorRunning(false);
+      toast({
+        title: "Arduino unplugged",
+        description: "The serial port vanished — auto-reconnect is bringing it back. If it keeps cycling, see the banner above.",
+        variant: "destructive",
+      });
+      if (bridgeModeRef.current) return; // the bridge relay owns reconnection
+      reconnectStateRef.current = { attempt: 1, key: ResetCycleMonitor.keyForPort(info), device, preferredPort: port };
+      setReconnecting({ attempt: 1, device });
+      pushLog(`connection lost (${device}) — auto-reconnect armed: 1 s → 2 s → 5 s, capped at 10 s`, "warn");
+      reconnectTimerRef.current = window.setTimeout(() => {
+        reconnectTimerRef.current = null;
+        void stepReconnect();
+      }, backoffDelayMs(1));
+    };
+    serialApi.addEventListener("connect", onConnect);
+    serialApi.addEventListener("disconnect", onDisconnect);
+    return () => {
+      serialApi.removeEventListener("connect", onConnect);
+      serialApi.removeEventListener("disconnect", onDisconnect);
+    };
+  }, [deviceLabel, pushLog, recordCycle, refreshQuickPorts, stepReconnect, toast]);
 
   const startMonitor = useCallback(async (): Promise<void> => {
     if (bridgeMode) {
@@ -863,6 +1047,7 @@ export default function ArduinoPage() {
   const handleConnect = useCallback(
     async (): Promise<void> => {
       if (!serialSupported || busy || flashing) return;
+      cancelReconnect();
       setBusy("connecting");
       try {
         if (bridgeMode) {
@@ -900,12 +1085,13 @@ export default function ArduinoPage() {
         setBusy(null);
       }
     },
-    [bridgeMode, busy, flashing, refreshQuickPorts, runIdentify, serialSupported, stopMonitor, toast],
+    [bridgeMode, busy, cancelReconnect, flashing, refreshQuickPorts, runIdentify, serialSupported, stopMonitor, toast],
   );
 
   const handleReconnectPort = useCallback(
     async (port: SerialPort): Promise<void> => {
       if (busy || flashing) return;
+      cancelReconnect();
       try {
         if (bridgeMode) {
           await bridgeRef.current?.closePort();
@@ -932,10 +1118,11 @@ export default function ArduinoPage() {
         });
       }
     },
-    [busy, flashing, bridgeMode, pushLog, runIdentify, stopMonitor, toast],
+    [busy, cancelReconnect, flashing, bridgeMode, pushLog, runIdentify, stopMonitor, toast],
   );
 
   const handleDisconnect = useCallback(async (): Promise<void> => {
+    cancelReconnect();
     if (bridgeMode) {
       await bridgeRef.current?.closePort();
       bridgeRef.current = null;
@@ -964,7 +1151,7 @@ export default function ArduinoPage() {
     setUsbInfo(null);
     setDeviceLabel(null);
     pushLog("port released");
-  }, [bridgeMode, flushIngest, pushLog]);
+  }, [bridgeMode, cancelReconnect, flushIngest, pushLog]);
 
   // ── remote serial bridge (hardware/arduino-bridge.mjs relay) ──────
   const handleBridgeList = useCallback(async (): Promise<void> => {
@@ -1247,6 +1434,13 @@ export default function ArduinoPage() {
 
   const monitorEventCount = monitorLines.filter((l) => l.kind === "event").length;
 
+  const BOOT_TONE_CLASSES: Record<ResetCauseInfo["tone"], string> = {
+    danger: "border-red-500/40 bg-red-500/10 text-red-200",
+    warn: "border-amber-500/40 bg-amber-500/10 text-amber-200",
+    info: "border-violet-500/40 bg-violet-500/10 text-violet-200",
+    ok: "border-emerald-500/40 bg-emerald-500/10 text-emerald-200",
+  };
+
   const probeFor = (mode: CompilerMode): CompilerProbe | undefined => probes?.find((p) => p.mode === mode);
 
   return (
@@ -1300,6 +1494,96 @@ export default function ArduinoPage() {
                 on the machine holding the board — monitor, terminal and ingestion stream through it just the same.
               </p>
             </div>
+          </div>
+        )}
+
+        {cycleWarning && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-red-200"
+          >
+            <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <div className="flex-1 text-sm">
+              <p className="font-semibold">This device is repeatedly disconnecting ({cycleWarning.label})</p>
+              <p className="mt-1 text-red-200/85">
+                This usually means a power or wiring issue, not a software problem. Check for loose connections or a
+                component drawing too much current — a fan or motor fed from the Arduino&apos;s 5V rail is the classic
+                brownout trigger. Power the load from its own supply, add a flyback diode across the motor terminals,
+                and put a 100–470 µF capacitor across 5V/GND (full report:{" "}
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-red-300">
+                  hardware/ARDUINO-POWER-STABILITY.md
+                </code>
+                ). Watch chrome://device-log: the add/remove cycling should stop, and the boot diagnostic below should
+                flip from BORF to PORF/EXTRF.
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6 shrink-0 text-red-200/70 hover:bg-red-500/20 hover:text-red-100"
+              onClick={() => setCycleWarning(null)}
+              aria-label="Dismiss the repeated-disconnect warning"
+            >
+              <XCircle className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+        )}
+
+        {reconnecting && (
+          <div
+            role="status"
+            className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-amber-200"
+          >
+            <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin" aria-hidden="true" />
+            <div className="flex-1 text-sm">
+              <p className="font-semibold">Auto-reconnecting to {reconnecting.device}…</p>
+              <p className="mt-1 text-amber-200/85">
+                Attempt {reconnecting.attempt} of {RECONNECT_MAX_ATTEMPTS} — backoff ladder 1 s → 2 s → 5 s, capped at
+                10 s. The board is retried the moment it re-appears on the bus; a genuine one-off blip heals itself.
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="shrink-0 text-amber-200 hover:bg-amber-500/20 hover:text-amber-100"
+              onClick={() => cancelReconnect("auto-reconnect cancelled by user")}
+            >
+              Stop
+            </Button>
+          </div>
+        )}
+
+        {bootReport && (
+          <div
+            role="status"
+            className={cn(
+              "flex items-start gap-3 rounded-xl border p-4",
+              BOOT_TONE_CLASSES[RESET_CAUSE_INFO[bootReport.cause].tone],
+            )}
+          >
+            {RESET_CAUSE_INFO[bootReport.cause].tone === "danger" || RESET_CAUSE_INFO[bootReport.cause].tone === "warn" ? (
+              <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            ) : (
+              <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            )}
+            <div className="flex-1 text-sm">
+              <p className="font-semibold">{RESET_CAUSE_INFO[bootReport.cause].headline}</p>
+              <p className="mt-1 opacity-85">{RESET_CAUSE_INFO[bootReport.cause].detail}</p>
+              <p className="mt-2 font-mono text-[11px] opacity-70">
+                {bootReport.fw ? `fw: ${bootReport.fw} · ` : ""}
+                {bootReport.mcusr !== null ? `MCUSR: 0b${bootReport.mcusr.toString(2).padStart(4, "0")} · ` : ""}
+                received {bootReport.at.toLocaleTimeString()}
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-6 w-6 shrink-0 opacity-70 hover:bg-black/10 hover:opacity-100"
+              onClick={() => setBootReport(null)}
+              aria-label="Dismiss the boot diagnostic"
+            >
+              <XCircle className="h-4 w-4" aria-hidden="true" />
+            </Button>
           </div>
         )}
 

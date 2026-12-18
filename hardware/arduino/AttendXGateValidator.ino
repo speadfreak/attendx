@@ -30,6 +30,12 @@
  *                triple-flash = pass event emitted.
  *
  * SERIAL PROTOCOL (9600 baud, newline-terminated JSON lines):
+ *   out: {"event":"boot","reset_cause":"PORF","mcusr":1,"fw":"gate-validator-1.1"}
+ *        (VERY FIRST line written after EVERY reset — see RESET-CAUSE
+ *        DIAGNOSTICS below. chrome://device-log showing repeated
+ *        add/remove cycling is only half the story; this line tells you
+ *        WHY the board came back: BORF = power sag, WDRF = watchdog,
+ *        EXTRF = external/USB re-enumeration, PORF = clean power-on.)
  *   out: {"sensor":"ultrasonic","ts":123456,"event":"pass"}
  *        {"sensor":"ir_beam","ts":124567,"event":"pass"}
  *        {"sensor":"status","event":"snapshot",...}   (reply to STATUS)
@@ -50,6 +56,53 @@
  * still produces exactly two events (one per sensor), which is exactly
  * what the server-side three-way comparison expects.
  */
+
+/* ── RESET-CAUSE DIAGNOSTICS (read this FIRST in any disconnect loop) ─────
+ *
+ * MCUSR is captured in the .init3 section, which runs BEFORE the Arduino
+ * core's init() and before setup() — some cores wipe MCUSR before the user
+ * sketch ever runs, so the snapshot is mirrored into a .noinit variable
+ * (which the C runtime never clears) inside the capture routine itself.
+ * MCUSR is cleared IMMEDIATELY after reading, exactly per the ATmega328P
+ * datasheet's watchdog-safe disable sequence (if WDRF is set, WDE is
+ * overridden to 1; clearing MCUSR first is what makes later watchdog
+ * manipulation safe).
+ *
+ * setup() emits the snapshot as the very first serial write, so every
+ * connect/disconnect cycle the user sees in chrome://device-log carries
+ * hard proof of the reset cause, not just the fact that it rebooted:
+ *   PORF  = power-on reset (clean)
+ *   EXTRF = external reset (RESET button, or USB re-enumeration)
+ *   BORF  = BROWN-OUT RESET — the smoking gun for a power/wiring problem
+ *   WDRF  = watchdog reset (sketch hung or execution corrupted)
+ *
+ * Companion fuse audit (read BODLEVEL to know how close to the edge the
+ * supply runs): hardware/tools/read-uno-fuses.sh in the AttendX repo.
+ */
+uint8_t atxMcusrMirror __attribute__((section(".noinit")));
+void atxCaptureMcusr(void) __attribute__((naked)) __attribute__((section(".init3"))) __attribute__((used));
+void atxCaptureMcusr(void) {
+  atxMcusrMirror = MCUSR;
+  MCUSR = 0;
+}
+
+const char* atxResetCauseName() {
+  if (atxMcusrMirror & _BV(WDRF))  return "WDRF";
+  if (atxMcusrMirror & _BV(BORF))  return "BORF";
+  if (atxMcusrMirror & _BV(EXTRF)) return "EXTRF";
+  if (atxMcusrMirror & _BV(PORF))  return "PORF";
+  return "UNKNOWN";
+}
+
+void emitBootLine(const char* fw) {
+  Serial.print(F("{\"event\":\"boot\",\"reset_cause\":\""));
+  Serial.print(atxResetCauseName());
+  Serial.print(F("\",\"mcusr\":"));
+  Serial.print(atxMcusrMirror);              // decimal raw register snapshot
+  Serial.print(F(",\"fw\":\""));
+  Serial.print(fw);
+  Serial.println(F("\"}"));
+}
 
 const unsigned long SERIAL_BAUD = 9600;
 
@@ -149,7 +202,7 @@ void setup() {
                                  // module is open-collector, change to INPUT_PULLUP
   pinMode(PIN_LED, OUTPUT);
   Serial.begin(SERIAL_BAUD);
-  Serial.println("{\"sensor\":\"status\",\"event\":\"boot\",\"fw\":\"gate-validator-1.0\"}");
+  emitBootLine("gate-validator-1.1");  // FIRST serial write: reset-cause evidence
 }
 
 void loop() {
