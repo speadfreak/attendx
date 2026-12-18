@@ -1,15 +1,21 @@
 /**
  * AttendX Gate Controller Studio — Web Serial layer.
  *
- * Browser support contract: Web Serial (`navigator.serial`) exists in
- * Chromium desktop browsers over HTTPS or localhost. Safari/Firefox/mobile
- * cannot talk to USB serial — the page renders a clear banner instead of
- * pretending otherwise.
+ * Browser support contract:
+ *   - Desktop Chrome/Edge (Chromium): native Web Serial over `navigator.serial`.
+ *   - Android Chrome over USB-OTG: Google's official web-serial-polyfill on
+ *     top of WebUSB (genuine Arduino CDC-ACM boards) — routed transparently
+ *     through lib/arduino/platform.ts, so callers below never learn which
+ *     backend answered.
+ *   - Safari/Firefox/no-WebUSB browsers: the page renders a clear banner and
+ *     offers the Remote Serial Bridge instead of pretending otherwise.
  *
- * TypeScript's DOM lib does not ship Web Serial typings yet, so this module
- * declares the minimal subset we use (port, filters, signals, events) and
- * augments `Navigator`.
+ * TypeScript's DOM lib does not ship Web Serial typings usable here, so this
+ * module declares the minimal subset we use (port, filters, signals, events)
+ * and augments `Navigator`.
  */
+
+import { detectSerialEnvironment, listPortsViaBackend, requestPortViaBackend } from "./platform";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Minimal Web Serial API typings (subset of https://wicg.github.io/serial/)
@@ -48,7 +54,8 @@ export interface SerialPort extends EventTarget {
   open(options: SerialOpenOptions): Promise<void>;
   close(): Promise<void>;
   getInfo(): SerialPortInfo;
-  getSignals(): SerialSignals;
+  /** Optional: the WebUSB polyfill port has no signal-state getter. */
+  getSignals?(): SerialSignals;
   setSignals(signals: SerialSignals): Promise<void>;
   forget?(): Promise<void>;
   readonly readable: ReadableStream<Uint8Array> | null;
@@ -176,7 +183,7 @@ export const signatureHex = (signature: readonly [number, number, number]): stri
 // Small helpers
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const isSerialSupported = (): boolean => typeof navigator !== "undefined" && !!navigator.serial;
+export const isSerialSupported = (): boolean => detectSerialEnvironment().canUseSerial;
 
 export const sleep = (ms: number): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -192,32 +199,36 @@ export function raceWithTimeout<T>(promise: Promise<T>, ms: number, label = "tim
 }
 
 /**
- * Open the port-picker dialog — with NO vendor filter, always.
+ * Open the port-picker dialog on whichever backend is live.
  *
- * The picker previously filtered to Arduino 0x2341 / CH340 0x1a86, which is
- * exactly what produced Chrome's "No compatible devices found" wall for the
- * half of the board universe on other bridge chips (CP210x 0x10c4, FTDI
- * 0x0403, Prolific 0x067b, ESP32-native 0x303a, Pico 0x2e8a …). The chooser
- * now lists every USB serial device and we identify the board after the
- * grant, from getInfo() + the STK500 signature.
+ * NATIVE (desktop): with NO vendor filter, always. The picker previously
+ * filtered to Arduino 0x2341 / CH340 0x1a86, which is exactly what produced
+ * Chrome's "No compatible devices found" wall for the half of the board
+ * universe on other bridge chips (CP210x 0x10c4, FTDI 0x0403, Prolific
+ * 0x067b, ESP32-native 0x303a, Pico 0x2e8a …). The chooser now lists every
+ * USB serial device and we identify the board after the grant, from
+ * getInfo() + the STK500 signature.
+ *
+ * POLYFILL (Android OTG): explicit Arduino VID/PID filters — WebUSB
+ * requestDevice() requires them, and its CDC classCode filter cannot honour
+ * an open-ended picker. See lib/arduino/platform.ts for the filter table.
+ *
+ * ANDROID GESTURE RULE: call this as the first await inside the Connect
+ * button's onClick — a WebUSB permission prompt fired outside a direct user
+ * gesture is silently refused.
  */
 export async function requestSerialPort(): Promise<SerialPort> {
-  if (!navigator.serial) throw new Error("Web Serial is not available in this browser");
-  return navigator.serial.requestPort({});
+  return requestPortViaBackend();
 }
 
 /**
  * Ports this origin already has access to — no chooser needed. Powers the
- * one-click "Quick reconnect" chips: after the first grant, Chrome remembers
- * the device forever and `getPorts()` hands it straight back.
+ * one-click "Quick reconnect" chips: after the first grant the browser
+ * remembers the device and hands it straight back (native getPorts(), or
+ * navigator.usb.getDevices() on the polyfill path).
  */
 export async function listAuthorizedPorts(): Promise<SerialPort[]> {
-  if (!navigator.serial) return [];
-  try {
-    return await navigator.serial.getPorts();
-  } catch {
-    return [];
-  }
+  return listPortsViaBackend();
 }
 
 /** Close a port, tolerating "already closed" states. */

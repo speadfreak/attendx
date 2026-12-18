@@ -20,6 +20,7 @@ import {
   Save,
   ScanSearch,
   Server,
+  Smartphone,
   Terminal,
   Trash2,
   TriangleAlert,
@@ -69,6 +70,11 @@ import {
   type SerialPortInfo,
 } from "@/lib/arduino/serial";
 import { BridgeSerialClient, type BridgePortInfo } from "@/lib/arduino/bridge-serial";
+import {
+  describeBackend,
+  detectSerialEnvironment,
+  type SerialEnvironment,
+} from "@/lib/arduino/platform";
 import {
   RESET_CAUSE_INFO,
   RECONNECT_MAX_ATTEMPTS,
@@ -335,6 +341,9 @@ export default function ArduinoPage() {
   const { toast } = useToast();
 
   // ── serial / connection state ────────────────────────────────────────────
+  // Platform + backend detection (native Web Serial vs WebUSB polyfill),
+  // computed once per page load — the platform does not change mid-session.
+  const [env] = useState<SerialEnvironment>(() => detectSerialEnvironment());
   const [serialSupported] = useState<boolean>(() => isSerialSupported());
   const [hasPort, setHasPort] = useState(false);
   const [usbInfo, setUsbInfo] = useState<SerialPortInfo | null>(null);
@@ -631,6 +640,69 @@ export default function ArduinoPage() {
     [pushLog],
   );
 
+  // Latest-ref hop so armAutoReconnect (defined above stepReconnect) can
+  // trigger the ladder without a circular useCallback dependency chain.
+  const stepReconnectRef = useRef<() => Promise<void>>(async () => {});
+
+  /**
+   * Arm the auto-reconnect ladder for a port that just dropped. Shared by the
+   * native navigator.serial disconnect event and the WebUSB polyfill's
+   * fatal-read path (the polyfill emits no connect/disconnect events).
+   * Ladder: 1 s → 2 s → 5 s, capped at 10 s, max 8 attempts.
+   */
+  const armAutoReconnect = useCallback(
+    (info: SerialPortInfo | null, device: string, preferredPort: SerialPort | null): void => {
+      if (bridgeModeRef.current) return; // the bridge relay owns reconnection
+      if (reconnectTimerRef.current !== null) window.clearTimeout(reconnectTimerRef.current);
+      reconnectStateRef.current = { attempt: 1, key: ResetCycleMonitor.keyForPort(info), device, preferredPort };
+      setReconnecting({ attempt: 1, device });
+      pushLog(`connection lost (${device}) — auto-reconnect armed: 1 s → 2 s → 5 s, capped at 10 s`, "warn");
+      reconnectTimerRef.current = window.setTimeout(() => {
+        reconnectTimerRef.current = null;
+        void stepReconnectRef.current();
+      }, backoffDelayMs(1));
+    },
+    [pushLog],
+  );
+
+  /**
+   * The monitor's read loop died abnormally (device gone mid-read, stream
+   * torn down by the OS). On desktop the navigator.serial disconnect event
+   * also fires and drives the state reset + auto-reconnect; on the WebUSB
+   * polyfill (Android OTG) there are NO navigator.serial events, so this
+   * handler is the ONLY notice that the board vanished — it feeds the
+   * reset-cycle detector and arms auto-reconnect itself. A board stuck in a
+   * power-cycle shows the same red repeated-disconnect banner here as it
+   * does on desktop.
+   */
+  const handlePortFatal = useCallback(
+    (error: Error): void => {
+      setMonitorRunning(false);
+      toast({
+        title: "Monitor stopped",
+        description: error.message || "The serial stream ended unexpectedly.",
+        variant: "destructive",
+      });
+      if (env.backend !== "polyfill" || bridgeModeRef.current) return;
+      const port = portRef.current;
+      const info = port ? port.getInfo() : null;
+      const device = deviceLabel ?? describeUsbDevice(info);
+      recordCycle("disconnect", info);
+      portRef.current = null;
+      setHasPort(false);
+      setBoard(null);
+      setUsbInfo(null);
+      setDeviceLabel(null);
+      toast({
+        title: "Board connection lost",
+        description: `${device} stopped streaming — auto-reconnect is bringing it back. If it keeps cycling, that is the same brownout signature the boot diagnostic reports.`,
+        variant: "destructive",
+      });
+      armAutoReconnect(info, device, port);
+    },
+    [armAutoReconnect, deviceLabel, env, pushLog, recordCycle, toast],
+  );
+
   /**
    * One auto-reconnect step: prefer the exact SerialPort object that dropped,
    * fall back to any authorized port with the same USB identity (a board mid
@@ -681,20 +753,17 @@ export default function ArduinoPage() {
     try {
       const monitor = monitorRef.current ?? (monitorRef.current = new SerialMonitor());
       if (monitor.running) await monitor.stop();
-      await monitor.start(target, monitorBaudRef.current, handleMonitorLine, (error) => {
-        setMonitorRunning(false);
-        toast({
-          title: "Monitor stopped",
-          description: error.message || "The serial stream ended unexpectedly.",
-          variant: "destructive",
-        });
-      });
+      await monitor.start(target, monitorBaudRef.current, handleMonitorLine, handlePortFatal);
       portRef.current = target;
       const info = target.getInfo();
       setUsbInfo({ usbVendorId: info.usbVendorId, usbProductId: info.usbProductId });
       setDeviceLabel(st.device);
       setHasPort(true);
       setMonitorRunning(true);
+      // The polyfill backend has no connect event — a successful reopen is
+      // the only "board is back on the bus" signal, so record it explicitly
+      // to keep the reset-cycle banner's math honest.
+      if (env.backend === "polyfill") recordCycle("connect", info);
       reconnectStateRef.current = null;
       setReconnecting(null);
       pushLog(
@@ -709,7 +778,10 @@ export default function ArduinoPage() {
       }
       scheduleNext(nextAttempt);
     }
-  }, [handleMonitorLine, pushLog, toast]);
+  }, [env, handleMonitorLine, handlePortFatal, pushLog, recordCycle, toast]);
+
+  // Keep the latest-ref hop pointing at the current ladder step.
+  stepReconnectRef.current = stepReconnect;
 
   // ── live connect/disconnect: cycle detection, banners, auto-reconnect ─────
   useEffect(() => {
@@ -751,13 +823,7 @@ export default function ArduinoPage() {
         variant: "destructive",
       });
       if (bridgeModeRef.current) return; // the bridge relay owns reconnection
-      reconnectStateRef.current = { attempt: 1, key: ResetCycleMonitor.keyForPort(info), device, preferredPort: port };
-      setReconnecting({ attempt: 1, device });
-      pushLog(`connection lost (${device}) — auto-reconnect armed: 1 s → 2 s → 5 s, capped at 10 s`, "warn");
-      reconnectTimerRef.current = window.setTimeout(() => {
-        reconnectTimerRef.current = null;
-        void stepReconnect();
-      }, backoffDelayMs(1));
+      armAutoReconnect(info, device, port);
     };
     serialApi.addEventListener("connect", onConnect);
     serialApi.addEventListener("disconnect", onDisconnect);
@@ -765,7 +831,7 @@ export default function ArduinoPage() {
       serialApi.removeEventListener("connect", onConnect);
       serialApi.removeEventListener("disconnect", onDisconnect);
     };
-  }, [deviceLabel, pushLog, recordCycle, refreshQuickPorts, stepReconnect, toast]);
+  }, [armAutoReconnect, deviceLabel, pushLog, recordCycle, refreshQuickPorts, stepReconnect, toast]);
 
   const startMonitor = useCallback(async (): Promise<void> => {
     if (bridgeMode) {
@@ -795,14 +861,7 @@ export default function ArduinoPage() {
     if (monitor.running) await monitor.stop();
     try {
       setMonitorLines([]);
-      await monitor.start(port, monitorBaud, handleMonitorLine, (error) => {
-        setMonitorRunning(false);
-        toast({
-          title: "Monitor stopped",
-          description: error.message || "The serial stream ended unexpectedly.",
-          variant: "destructive",
-        });
-      });
+      await monitor.start(port, monitorBaud, handleMonitorLine, handlePortFatal);
       setMonitorRunning(true);
       pushLog(`serial monitor open at ${monitorBaud} baud`);
     } catch (error) {
@@ -812,7 +871,7 @@ export default function ArduinoPage() {
         variant: "destructive",
       });
     }
-  }, [bridgeMode, handleMonitorLine, monitorBaud, pushLog, toast]);
+  }, [bridgeMode, handleMonitorLine, handlePortFatal, monitorBaud, pushLog, toast]);
 
   const stopMonitor = useCallback(async (): Promise<void> => {
     if (bridgeMode) {
@@ -853,14 +912,7 @@ export default function ArduinoPage() {
         const monitor = monitorRef.current;
         try {
           setMonitorLines([]);
-          await monitor.start(port, baud, handleMonitorLine, (error) => {
-            setMonitorRunning(false);
-            toast({
-              title: "Monitor stopped",
-              description: error.message || "The serial stream ended unexpectedly.",
-              variant: "destructive",
-            });
-          });
+          await monitor.start(port, baud, handleMonitorLine, handlePortFatal);
           setMonitorRunning(true);
           pushLog(`serial monitor re-opened at ${baud} baud`);
         } catch (error) {
@@ -872,7 +924,7 @@ export default function ArduinoPage() {
         }
       }
     },
-    [bridgeMode, handleMonitorLine, pushLog, toast],
+    [bridgeMode, handleMonitorLine, handlePortFatal, pushLog, toast],
   );
 
   // ── control terminal send ────────────────────────────────────────────────
@@ -1050,8 +1102,16 @@ export default function ArduinoPage() {
       cancelReconnect();
       setBusy("connecting");
       try {
+        // ANDROID/WEBUSB GESTURE RULE: requestPort must be the FIRST await in
+        // this handler — WebUSB only fires its permission prompt inside the
+        // tap's transient user activation, and anything slow before it
+        // (bridge teardown, monitor stop) can expire the gesture and make
+        // Android silently refuse the prompt. Page-load effects never call
+        // this — only the Connect button does.
+        const port = await requestSerialPort();
+        // Chooser accepted — only now tear down the previous transport, so a
+        // dismissed picker leaves the existing connection untouched.
         if (bridgeMode) {
-          // Switching transports — tear the relay down first.
           await bridgeRef.current?.closePort();
           bridgeRef.current = null;
           bridgePathRef.current = null;
@@ -1060,7 +1120,6 @@ export default function ArduinoPage() {
           setMonitorRunning(false);
         }
         if (monitorRef.current?.running) await stopMonitor();
-        const port = await requestSerialPort();
         portRef.current = port;
         const info = port.getInfo();
         setUsbInfo({ usbVendorId: info.usbVendorId, usbProductId: info.usbProductId });
@@ -1071,21 +1130,32 @@ export default function ArduinoPage() {
         await runIdentify();
       } catch (error) {
         const cancelled = error instanceof DOMException && error.name === "NotFoundError";
+        // WebUSB refuses the permission prompt outside a user gesture.
+        const gestureBlocked =
+          !cancelled && error instanceof DOMException && /user gesture|user activation/i.test(error.message);
         if (cancelled) setShowTrouble(true);
         toast({
-          title: cancelled ? "Nothing picked — or nothing listed" : "Connection failed",
+          title: cancelled
+            ? "Nothing picked — or nothing listed"
+            : gestureBlocked
+              ? "Android needs a direct tap"
+              : "Connection failed",
           description: cancelled
-            ? "The picker was dismissed or showed no devices. Work the checklist below — charge-only USB cables and another program holding the port are the usual culprits."
-            : error instanceof Error
-              ? error.message
-              : String(error),
-          variant: cancelled ? undefined : "destructive",
+            ? env.platform === "android"
+              ? "The USB chooser was dismissed or listed no matching board. The Android path filters to genuine Arduino CDC boards (VID 0x2341 — CH340/CP210x clones cannot appear). Re-plug the OTG cable and tap Connect again."
+              : "The picker was dismissed or showed no devices. Work the checklist below — charge-only USB cables and another program holding the port are the usual culprits."
+            : gestureBlocked
+              ? "The USB permission prompt was refused because it did not open straight from the button tap. Tap Connect Arduino again — do not tap anything else first."
+              : error instanceof Error
+                ? error.message
+                : String(error),
+          variant: cancelled || gestureBlocked ? undefined : "destructive",
         });
       } finally {
         setBusy(null);
       }
     },
-    [bridgeMode, busy, cancelReconnect, flashing, refreshQuickPorts, runIdentify, serialSupported, stopMonitor, toast],
+    [bridgeMode, busy, cancelReconnect, env, flashing, refreshQuickPorts, runIdentify, serialSupported, stopMonitor, toast],
   );
 
   const handleReconnectPort = useCallback(
@@ -1407,7 +1477,9 @@ export default function ArduinoPage() {
   const flashDisabledReason = bridgeMode
     ? "Flashing needs the real USB port — the bridge relay can't run STK500v1. Reconnect over direct Web Serial (panel 01)."
     : !serialSupported
-      ? "Web Serial is unavailable — flash from Chrome/Edge on desktop, or via a machine that has it."
+      ? env.platform === "android"
+        ? "This Android browser can't reach the board — open the page in Chrome for Android over USB-OTG (the WebUSB polyfill supports DTR control, so flashing works there)."
+        : "Web Serial is unavailable — flash from Chrome/Edge on desktop, Chrome on Android over OTG, or a machine that has it."
       : !board
         ? "Identify the board first (panel 01) so the flasher knows the sync baud."
         : !hexMeta
@@ -1443,6 +1515,15 @@ export default function ArduinoPage() {
 
   const probeFor = (mode: CompilerMode): CompilerProbe | undefined => probes?.find((p) => p.mode === mode);
 
+  // ── Android/OTG + backend UI derivations ─────────────────────────────
+  const backendLabel = describeBackend(env);
+  /** Firefox / Samsung Internet / unknown on Android: no reliable WebUSB. */
+  const showAndroidBrowserBanner = env.platform === "android" && !env.browserOk;
+  /** Android with a working polyfill backend: show the OTG permission note. */
+  const showAndroidOtgNote = env.platform === "android" && env.backend === "polyfill" && env.browserOk;
+  /** Generic unsupported banner — suppressed when a more specific one shows. */
+  const showUnsupportedBanner = !serialSupported && !showAndroidBrowserBanner && env.secureContext;
+
   return (
     <div className="relative">
       <MeshBackground />
@@ -1456,7 +1537,7 @@ export default function ArduinoPage() {
         >
           <SectionTitle
             className="gx-title-gradient"
-            sub="WEB SERIAL IDE · UNIVERSAL PICKER · REMOTE BRIDGE RELAY · STK500V1 FLASHER · SENSOR PIPELINE"
+            sub="WEB SERIAL IDE · ANDROID OTG (WEBUSB POLYFILL) · UNIVERSAL PICKER · REMOTE BRIDGE RELAY · STK500V1 FLASHER · SENSOR PIPELINE"
           >
             ARDUINO GATE CONTROLLER LAB
           </SectionTitle>
@@ -1477,7 +1558,7 @@ export default function ArduinoPage() {
           </div>
         </motion.div>
 
-        {!serialSupported && (
+        {showUnsupportedBanner && (
           <div
             role="alert"
             className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-amber-200"
@@ -1486,12 +1567,66 @@ export default function ArduinoPage() {
             <div className="text-sm">
               <p className="font-semibold">Web Serial is not available here — you can still drive the board</p>
               <p className="mt-1 text-amber-200/80">
-                Direct USB needs Chrome/Edge on desktop over HTTPS. For every other browser (and for remote boards),
-                expand <span className="font-semibold">Remote Serial Bridge</span> in panel 01 and run{" "}
+                Direct USB needs Chrome/Edge on desktop over HTTPS, or Chrome on Android over a USB-OTG cable (the
+                WebUSB polyfill path). For every other browser (and for remote boards), expand{" "}
+                <span className="font-semibold">Remote Serial Bridge</span> in panel 01 and run{" "}
                 <code className="rounded bg-muted px-1 py-0.5 font-mono text-amber-300">
                   node hardware/arduino-bridge.mjs
                 </code>{" "}
                 on the machine holding the board — monitor, terminal and ingestion stream through it just the same.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {!env.secureContext && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-red-200"
+          >
+            <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <div className="text-sm">
+              <p className="font-semibold">Insecure context — the browser blocks USB access</p>
+              <p className="mt-1 text-red-200/80">
+                Web Serial and WebUSB both require a secure context. Open this page over HTTPS (the Vercel deployment
+                serves it) or on localhost — plain HTTP on a LAN address can never reach the board, regardless of
+                browser.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {showAndroidBrowserBanner && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-red-200"
+          >
+            <Smartphone className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <div className="text-sm">
+              <p className="font-semibold">Please open this page in Chrome for Android</p>
+              <p className="mt-1 text-red-200/80">
+                Android has no native Web Serial, and this browser ({env.browser}) does not support WebUSB reliably —
+                so there is no serial backend here. Chrome for Android does support WebUSB: the lab drives the board
+                through Google&apos;s web-serial-polyfill over a USB-OTG cable. Firefox and Samsung Internet will fail
+                silently — don&apos;t burn demo-day time on them.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {showAndroidOtgNote && (
+          <div
+            role="status"
+            className="flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-emerald-200"
+          >
+            <Smartphone className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <div className="text-sm">
+              <p className="font-semibold">Android + USB-OTG — serial over the WebUSB polyfill</p>
+              <p className="mt-1 text-emerald-200/80">
+                On Android, tap Connect, then allow the USB permission popup — you may need to re-grant this each time
+                the cable is unplugged and replugged, this is normal Android USB host behavior, not a bug. The chooser
+                lists genuine Arduino CDC boards (VID 0x2341 · Uno R3 0x0043); the monitor, control terminal, boot
+                diagnostics and flashing all run through the same stream as on desktop.
               </p>
             </div>
           </div>
@@ -1611,8 +1746,11 @@ export default function ArduinoPage() {
                   wrapperClassName="flex-1"
                   label={
                     serialSupported
-                      ? "Opens the USB picker showing EVERY serial port — no vendor filter, so CP210x / FTDI / PL2303 / ESP32 / Pico boards all appear"
-                      : "Direct USB needs Chrome/Edge on desktop — use the Remote Serial Bridge below instead"
+                      ? env.platform === "android"
+                        ? "Opens the WebUSB chooser filtered to genuine Arduino CDC boards (VID 0x2341 · Uno R3 0x0043) — tap Connect, then allow the USB permission popup"
+                        : "Opens the USB picker showing EVERY serial port — no vendor filter, so CP210x / FTDI / PL2303 / ESP32 / Pico boards all appear"
+                      : (env.unsupportedReason ??
+                        "Direct USB needs Chrome/Edge on desktop — use the Remote Serial Bridge below instead")
                   }
                 >
                   <Button
@@ -1734,7 +1872,14 @@ export default function ArduinoPage() {
                     </li>
                     <li>
                       <span className="font-semibold text-amber-200">Browser.</span> Direct USB = Chrome/Edge on
-                      desktop. Firefox/Safari/mobile: use the Remote Serial Bridge below.
+                      desktop, or Chrome on Android over USB-OTG (WebUSB polyfill — genuine Arduino CDC boards only;
+                      CH340 clones cannot match the filter). Firefox/Safari/iOS: use the Remote Serial Bridge below.
+                    </li>
+                    <li>
+                      <span className="font-semibold text-amber-200">Android permission popup.</span> WebUSB grants
+                      may need re-allowing each time the OTG cable is unplugged and replugged — that is normal Android
+                      USB host behavior, not a bug. Chrome for Android is the only reliable mobile browser for this
+                      page.
                     </li>
                     <li>
                       <span className="font-semibold text-amber-200">Linux permissions.</span>{" "}
@@ -1866,6 +2011,7 @@ export default function ArduinoPage() {
 
               <dl className="rounded-lg border border-border bg-muted/50 px-3 py-2">
                 <InfoRow label="Device" value={deviceLabel ?? "—"} />
+                <InfoRow label="Serial backend" value={backendLabel} />
                 <InfoRow label="USB ids" value={usbInfo ? formatUsbIds(usbInfo) : "—"} />
                 <InfoRow label="Board" value={board?.boards ?? (board ? "unknown" : "—")} />
                 <InfoRow
@@ -1889,11 +2035,18 @@ export default function ArduinoPage() {
               <div className="mt-auto flex items-start gap-2 rounded-lg border border-border bg-muted/50 p-3 text-[11px] leading-relaxed text-foreground/40">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-violet-300/70" aria-hidden="true" />
                 <span>
-                  Permission is remembered per port: after your first Connect, the board shows up under Quick
-                  reconnect (no picker) and the browser fires the{" "}
-                  <span className="font-mono text-violet-300">connect</span> event the moment it's re-plugged. Boards
-                  on CP210x/FTDI/PL2303/ESP32/Pico chips appear in the picker too — identify reads the actual chip
-                  signature, not the USB name.
+                  Serial backends, for future debugging — desktop Chrome/Edge drive the board through{" "}
+                  <span className="font-semibold text-violet-300">native Web Serial</span> (navigator.serial), while
+                  Android phones have no Web Serial and ride Google&apos;s{" "}
+                  <span className="font-semibold text-violet-300">web-serial-polyfill</span> on top of WebUSB over a
+                  USB-OTG cable (genuine Arduino CDC boards only — CH340/CP210x adapters sit outside WebUSB&apos;s CDC
+                  filter). The <span className="font-semibold">Serial backend</span> row above shows which path is
+                  live on this device. Permission is remembered per port: after your first Connect, the board shows up
+                  under Quick reconnect (no picker) and the browser fires the{" "}
+                  <span className="font-mono text-violet-300">connect</span> event the moment it&apos;s re-plugged — on
+                  Android the WebUSB grant may need re-allowing after a replug. Desktop pickers stay unfiltered
+                  (CP210x/FTDI/PL2303/ESP32/Pico appear too) — identify reads the actual chip signature, not the USB
+                  name.
                 </span>
               </div>
             </GlowCard>
