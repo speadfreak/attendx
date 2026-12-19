@@ -350,7 +350,8 @@ async function seedPhase8(
   // One pass to map student_ids → DB ids (catches showcases + every batch, and
   // the legacy STU-001..030 rows which the phase-8 pattern below filters out).
   const studentMap = new Map<string, { id: number; classroomId: number }>();
-  const phase8Pattern = /^(?:DEMO-[A-Z]+-\d{3}|STU-(?:9|10)[A-Q]-\d{3}|STU-(?:11|12)[NS][A-Q]-\d{3})$/;
+  // NOTE: DEMO tier labels contain digits (T1/T2/T3) — [A-Z0-9]+ required.
+  const phase8Pattern = /^(?:DEMO-[A-Z0-9]+-\d{3}|STU-(?:9|10)[A-Q]-\d{3}|STU-(?:11|12)[NS][A-Q]-\d{3})$/;
   const phase8Students: Array<{ key: string; id: number; classroomId: number }> = [];
   const allStudents = await q(
     `SELECT id, student_id, classroom_id, stream FROM students WHERE student_id LIKE 'STU-%' OR student_id LIKE 'DEMO-%'`,
@@ -389,24 +390,37 @@ async function seedPhase8(
       return Math.round((todayMidnight.getTime() - midnight.getTime()) / 86400000) < n;
     };
 
-    // T2 plan: every other school day in the last 20 calendar days, capped at
-    // 5 absences — above warning (3), below urgent (6), so the engine sees
-    // tier-1 history 8d ago + still above threshold and escalates to tier 2.
+    // T2 plan: five absences across the window — desc indices 2,4,6,8,10
+    // (Dec 16/14/10/08/04). The third absence (Dec 10) is what triggers the
+    // seeded tier-1 notice nine days ago; the escalation age gate (7d) then
+    // lets tier 2 fire live on the engine's FIRST sweep.
     const t2Absent = new Set<string>();
-    for (let idx = 0; idx < schoolDaysDesc.length && t2Absent.size < 5; idx++) {
-      if (idx % 2 === 0 && withinLastCalDays(schoolDaysDesc[idx], 20)) {
-        t2Absent.add(dayKey(schoolDaysDesc[idx]));
-      }
+    for (let idx = 2; idx <= 10 && t2Absent.size < 5; idx += 2) {
+      t2Absent.add(dayKey(schoolDaysDesc[idx]));
     }
 
     // Showcase overrides (desc index counts school days back from today).
+    // Audit rows below are POINT-IN-TIME records: counts reflect what the
+    // engine would have seen at trigger date — rows "corrected" afterwards
+    // (parent followed up, office fixed the entry) show present in final data.
     const showcasePlan = new Map<string, (day: Date, idx: number) => "present" | "late" | "absent">();
+    // T3: absent every school day of the last ~12 calendar days (9 in a row,
+    // Dec 08–18). Tier 3 fired Dec 16 (7 absences at the time); its per-tier
+    // cooldown lifts Dec 23 → the urgent conversation re-fires LIVE.
     showcasePlan.set("DEMO-T3-001", (day) => (withinLastCalDays(day, 12) ? "absent" : "present"));
     showcasePlan.set("DEMO-T2-001", (day) => (t2Absent.has(dayKey(day)) ? "absent" : "present"));
-    showcasePlan.set("DEMO-T1-001", (_day, idx) => (idx === 2 || idx === 6 || idx === 9 || idx === 13 ? "absent" : "present"));
+    // T1: 3 absences at the Dec-14 notice (Dec 01/07/10); the Dec 01 + Dec 07
+    // entries were corrected to present after the parent contacted the school
+    // → 2 absences remain in the window → below warning, calm showcase.
+    showcasePlan.set("DEMO-T1-001", (_day, idx) => (idx === 2 || idx === 6 ? "absent" : "present"));
     showcasePlan.set("DEMO-LATE-001", (day) => (withinLastCalDays(day, 8) ? "late" : "present"));
-    showcasePlan.set("DEMO-IMPROVED-001", (_day, idx) => (idx >= 8 && idx <= 14 ? "absent" : "present"));
-    showcasePlan.set("DEMO-PAUSED-001", (day, idx) => (withinLastCalDays(day, 16) && idx % 2 === 0 ? "absent" : "present"));
+    // IMPROVED: notice (Dec 09) counted 3 absences (Dec 04/07/08); the
+    // Nov 30–Dec 04 cluster was corrected after the parent followed up →
+    // 2 absences in window + an 8-day healthy streak → ONE positive SMS live.
+    showcasePlan.set("DEMO-IMPROVED-001", (_day, idx) => (idx === 8 || idx === 9 ? "absent" : "present"));
+    // PAUSED: 6 absences all before Dec 13 — the seeded tier-2 concern that
+    // triggered the admin override. Engine skips him while paused.
+    showcasePlan.set("DEMO-PAUSED-001", (_day, idx) => (idx >= 6 && idx <= 16 && idx % 2 === 0 ? "absent" : "present"));
     showcasePlan.set("DEMO-REPLY-001", (_day, idx) => (idx === 3 || idx === 5 || idx === 8 || idx === 11 || idx === 14 ? "absent" : "present"));
 
     const attBatch: unknown[][] = [];
@@ -509,33 +523,33 @@ async function seedPhase8(
   }> = [
     {
       key: "DEMO-T3-001", tier: 3, daysAgo: 3, smsStatus: "delivered",
-      counts: '{"absenceCount":9,"lateCount":0,"windowDays":30,"attendanceRate":55}',
-      message: "AttendX URGENT: Bekele Zewdu's attendance requires immediate parent follow-up — 9 absences in 30 days. Please contact the school today.",
+      counts: '{"absenceCount":7,"lateCount":0,"windowDays":30,"attendanceRate":56}',
+      message: "AttendX URGENT: Bekele Zewdu's attendance requires immediate parent follow-up — 7 absences in 30 days. Please contact the school today.",
     },
     {
-      key: "DEMO-T2-001", tier: 1, daysAgo: 8, smsStatus: "sent",
-      counts: '{"absenceCount":4,"lateCount":1,"windowDays":30,"attendanceRate":78}',
-      message: "AttendX: this is a repeat notice — Almaz Tadesse has now missed 6 days. Please contact the school office to discuss.",
+      key: "DEMO-T2-001", tier: 1, daysAgo: 9, smsStatus: "sent",
+      counts: '{"absenceCount":3,"lateCount":0,"windowDays":30,"attendanceRate":75}',
+      message: "AttendX notice: your child Almaz Tadesse has been absent 3 times in the last 30 days. Please follow up.",
     },
     {
       key: "DEMO-T1-001", tier: 1, daysAgo: 5, smsStatus: "sent",
-      counts: '{"absenceCount":4,"lateCount":0,"windowDays":30,"attendanceRate":84}',
-      message: "AttendX notice: your child Hirut Girma has been absent 4 times in the last 30 days. Please follow up.",
+      counts: '{"absenceCount":3,"lateCount":0,"windowDays":30,"attendanceRate":79}',
+      message: "AttendX notice: your child Hirut Girma has been absent 3 times in the last 30 days. Please follow up.",
     },
     {
       // improvement_sms_sent_at stays NULL — engine sends its ONE positive SMS live.
       key: "DEMO-IMPROVED-001", tier: 1, daysAgo: 10, smsStatus: "delivered",
-      counts: '{"absenceCount":4,"lateCount":0,"windowDays":30,"attendanceRate":82}',
-      message: "AttendX notice: your child Sara Alemu has been absent 4 times in the last 30 days. Please follow up.",
+      counts: '{"absenceCount":3,"lateCount":0,"windowDays":30,"attendanceRate":73}',
+      message: "AttendX notice: your child Sara Alemu has been absent 3 times in the last 30 days. Please follow up.",
     },
     {
       key: "DEMO-PAUSED-001", tier: 2, daysAgo: 6, smsStatus: "delivered",
-      counts: '{"absenceCount":6,"lateCount":0,"windowDays":30,"attendanceRate":72}',
+      counts: '{"absenceCount":6,"lateCount":0,"windowDays":30,"attendanceRate":54}',
       message: "AttendX: this is a repeat notice — Dawit Solomon has now missed 6 days. Please contact the school office to discuss.",
     },
     {
-      key: "DEMO-REPLY-001", tier: 1, daysAgo: 5, smsStatus: "delivered",
-      counts: '{"absenceCount":5,"lateCount":0,"windowDays":30,"attendanceRate":80}',
+      key: "DEMO-REPLY-001", tier: 1, daysAgo: 3, smsStatus: "delivered",
+      counts: '{"absenceCount":5,"lateCount":0,"windowDays":30,"attendanceRate":69}',
       message: "AttendX notice: your child Meron Haile has been absent 5 times in the last 30 days. Please follow up.",
       parentReply: "Will bring her tomorrow. She was sick.",
     },
@@ -595,13 +609,13 @@ async function seedPhase8(
   console.log(`  Attendance rows seeded: ${attendanceRows}`);
   console.log("");
   console.log("  SHOWCASE STUDENTS:");
-  console.log("  DEMO-T3-001 | Bekele Zewdu | TIER 3 (urgent) | 12-Natural-A | 9 absences/30d — urgent SMS template, red on Escalation Dashboard");
-  console.log("  DEMO-T2-001 | Almaz Tadesse | TIER 2 (concern, fires live) | 12-Natural-B | tier-1 history 8d ago + still above threshold → engine escalates to tier 2 on first sweep");
-  console.log("  DEMO-T1-001 | Hirut Girma | TIER 1 (notice) | 11-Natural-A | 4 absences/30d — calm notice template");
-  console.log("  DEMO-LATE-001 | Yonas Kebede | TIER 1 via LATES (fires live) | 11-Social-L | 5-6 lates/30d, 0 absences — proves late threshold works");
-  console.log("  DEMO-IMPROVED-001 | Sara Alemu | IMPROVEMENT (fires live) | 11-Social-M | poor week then healthy streak → ONE positive SMS");
-  console.log("  DEMO-PAUSED-001 | Dawit Solomon | PAUSED (admin override) | 12-Social-L | paused with documented medical reason — engine skips him");
-  console.log("  DEMO-REPLY-001 | Meron Haile | PARENT REPLIED | 12-Social-N | escalation row carries parent reply text");
+  console.log("  DEMO-T3-001 | Bekele Zewdu | TIER 3 (urgent) | 12-Natural-A | 9 school days absent in a row — tier-3 fired Dec 16, re-fires Dec 23 when cooldown lifts");
+  console.log("  DEMO-T2-001 | Almaz Tadesse | TIER 2 (concern, fires live) | 12-Natural-B | notice 9d ago (3 absences) → age gate 7d passed → tier-2 fires on first sweep");
+  console.log("  DEMO-T1-001 | Hirut Girma | TIER 1 (notice) | 11-Natural-A | 3 absences at notice, 2 corrected after parent contact → calm tier-1 showcase");
+  console.log("  DEMO-LATE-001 | Yonas Kebede | TIER 1 via LATES (fires live) | 11-Social-L | 5 lates/30d, 0 absences — proves late threshold works");
+  console.log("  DEMO-IMPROVED-001 | Sara Alemu | IMPROVEMENT (fires live) | 11-Social-M | notice 10d ago → absence cluster corrected → 8-day healthy streak → ONE positive SMS");
+  console.log("  DEMO-PAUSED-001 | Dawit Solomon | PAUSED (admin override) | 12-Social-L | 6 absences → concern Dec 13 → paused with documented medical reason — engine skips him");
+  console.log("  DEMO-REPLY-001 | Meron Haile | PARENT REPLIED | 12-Social-N | notice 3d ago → reply logged on the escalation → concern progresses Dec 23 if absences persist");
   console.log("  Search for any DEMO- id in the Students page search box to demo live.");
 
   return { sections: sections.length, students: totalStudents, attendanceRows, skipped: false };

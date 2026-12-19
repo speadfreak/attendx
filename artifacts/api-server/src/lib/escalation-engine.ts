@@ -22,6 +22,11 @@ import { getSmsTemplates, renderEscalationTemplate, DEFAULT_SMS_TEMPLATES } from
  *   - counts are ROLLING WINDOW (rolling_window_days), never lifetime totals;
  *   - the SAME tier never re-fires for the same student inside
  *     escalation_cooldown_days (no daily badgering);
+ *   - tier TRANSITIONS are spaced by escalation_cooldown_days too: a "repeat
+ *     notice" is only repeat after the previous notice had a full cooldown
+ *     window to land — tier 1 never escalates to tier 2 overnight;
+ *   - a positive improvement recognition buys the family a full cooldown
+ *     window of quiet (no tier conversation while the good-news SMS is fresh);
  *   - paused students (documented medical absence etc.) are never touched;
  *   - every fire is recorded in attendance_escalations (audit trail + the
  *     Escalation Dashboard's data source) and sent through the honest-status
@@ -148,6 +153,14 @@ function decideTier(
   cfg: EscalationSettings,
   now: Date,
 ): { tier: 1 | 2 | 3 | null; reason: "urgent" | "warning" | "progression" | null } {
+  // Post-improvement grace: the good-news SMS buys the family a full cooldown
+  // window of quiet — no tier conversation while that recognition is fresh.
+  if (
+    latest?.improvementSmsSentAt &&
+    now.getTime() - latest.improvementSmsSentAt.getTime() < COOLDOWN_MS(cfg.escalationCooldownDays)
+  ) {
+    return { tier: null, reason: null };
+  }
   const aboveUrgent = counts.absenceCount >= cfg.absenceUrgentThreshold;
   const aboveWarning = counts.absenceCount >= cfg.absenceWarningThreshold || counts.lateCount >= cfg.lateWarningThreshold;
   if (!aboveUrgent && !aboveWarning) return { tier: null, reason: null };
@@ -161,8 +174,14 @@ function decideTier(
     return { tier: 3, reason: "urgent" };
   }
 
-  // Above warning, below urgent. First ever → tier 1; repeat → next rung.
+  // Above warning, below urgent. First ever → tier 1; repeat → next rung —
+  // but only after the previous notice had a full cooldown window to land.
+  // A tier-1 notice sent yesterday is not a "repeat" today; escalating
+  // overnight would be badgering, not escalation.
   if (!latest) return { tier: 1, reason: "warning" };
+  if (now.getTime() - latest.triggerDate.getTime() < COOLDOWN_MS(cfg.escalationCooldownDays)) {
+    return { tier: null, reason: null };
+  }
   const nextTier = Math.min(2, latest.tier + 1) as 1 | 2;
   const lastOfNext = latest.lastFireByTier.get(nextTier);
   if (lastOfNext && now.getTime() - lastOfNext.getTime() < COOLDOWN_MS(cfg.escalationCooldownDays)) {
@@ -214,6 +233,7 @@ function hasHealthyStreak(dayStatuses: Array<{ day: string; status: string }>, s
 async function runImprovementPass(opts: {
   candidates: Map<number, LatestEscalation>;
   streakDays: number;
+  cooldownDays: number;
   templates: Awaited<ReturnType<typeof getSmsTemplates>>;
   now: Date;
 }): Promise<number> {
@@ -241,6 +261,10 @@ async function runImprovementPass(opts: {
   let sent = 0;
   for (const [studentId, latest] of opts.candidates) {
     if (latest.improvementSmsSentAt) continue; // ONE per episode
+    // The recognition must land well after the escalation it responds to —
+    // never a "good news" text the day after the notice went out. The
+    // previous escalation needs a full cooldown window of age first.
+    if (opts.now.getTime() - latest.triggerDate.getTime() < COOLDOWN_MS(opts.cooldownDays)) continue;
     const days = (byStudent.get(studentId) ?? []).sort((a, b) => a.day.localeCompare(b.day));
     // collapse duplicate day rows (keep the worst status of each day)
     const dayMap = new Map<string, string>();
@@ -489,6 +513,7 @@ export async function runEscalationSweep(opts: {
     result.improvementSent = await runImprovementPass({
       candidates: improvementCandidates,
       streakDays: cfg.improvementStreakDays,
+      cooldownDays: cfg.escalationCooldownDays,
       templates,
       now,
     });
