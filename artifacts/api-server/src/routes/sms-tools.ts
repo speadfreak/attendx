@@ -2,7 +2,7 @@ import { Router } from "express";
 import type { Request, Response } from "express";
 import { z } from "zod/v4";
 import { requireAuth, requireAdminLevel } from "../lib/auth";
-import { getSmsSenderConfig, normalizePhone, twilioEnabled, twilioSend, afroMessageEnabled, afroIdentifierId, afroSend, textbeeEnabled, textbeeSend, textbeeListDevices, textbeeWebhookUrl, ensureTextbeeWebhook, getTextbeeSigningSecret, activeSmsProvider, SmsDeliveryError, describeSmsProviderCode, invalidateSmsSettingsCache, TWILIO_WHATSAPP_FROM, PUBLIC_BASE_URL } from "../lib/sms";
+import { getSmsSenderConfig, normalizePhone, twilioEnabled, twilioSend, afroMessageEnabled, afroIdentifierId, afroSend, textbeeEnabledAsync, textbeeSend, textbeeListDevices, textbeeWebhookUrl, ensureTextbeeWebhook, getTextbeeSigningSecret, activeSmsProviderAsync, SmsDeliveryError, describeSmsProviderCode, invalidateSmsSettingsCache, TWILIO_WHATSAPP_FROM, PUBLIC_BASE_URL } from "../lib/sms";
 import { runSmsDiagnostics, getTwilioCarrierStatus, type TwilioCarrierStatus } from "../lib/sms-diagnostics";
 import { reconcilePendingSms, pendingDeliveryCount } from "../lib/sms-reconcile";
 import { writeAudit } from "../lib/audit";
@@ -27,10 +27,10 @@ router.get("/sms/config-status", requireAuth, async (_req, res): Promise<void> =
   );
   res.json({
     // Phase 6.4: which gateway actually carries outbound SMS now.
-    provider: activeSmsProvider(),
+    provider: await activeSmsProviderAsync(),
     twilioEnabled: twilioEnabled(),
     afroEnabled: afroMessageEnabled(),
-    textbeeEnabled: textbeeEnabled(),
+    textbeeEnabled: await textbeeEnabledAsync(),
     afro: {
       enabled: afroMessageEnabled(),
       identifierId: maskIdentifier(afroIdentifierId()),
@@ -38,7 +38,7 @@ router.get("/sms/config-status", requireAuth, async (_req, res): Promise<void> =
       callbackConfigured: !!PUBLIC_BASE_URL,
     },
     textbee: {
-      enabled: textbeeEnabled(),
+      enabled: await textbeeEnabledAsync(),
       webhookUrl: textbeeWebhookUrl(),
       webhookSecretConfigured: !!(await getTextbeeSigningSecret()),
       // Device facts come from the live API when diagnostics run; keep this
@@ -115,7 +115,7 @@ router.post("/sms/test-send", requireAdminLevel, async (req, res): Promise<void>
     return;
   }
   const message = body ?? "AttendX test notification — SMS delivery is working. 🎉";
-  const provider = activeSmsProvider();
+  const provider = await activeSmsProviderAsync();
 
   const attempts: Array<{ channel: string; ok: boolean; error: { message: string; code: string | null; fix: string | null } | null }> = [];
   let lastError: SmsDeliveryError | null = null;

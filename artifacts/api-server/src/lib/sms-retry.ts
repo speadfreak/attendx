@@ -183,3 +183,122 @@ export async function retryableFailedCount(): Promise<number> {
     ));
   return Number(row?.total ?? 0);
 }
+
+// ── Recovery engine: stuck-queue rescue + cancellation ────────────────
+// A row stuck in `queued` means the gateway accepted the message but no
+// verdict ever arrived (phone offline, webhook lost, plan limit, crash).
+// Those messages are LOST unless someone acts — the rescue path re-sends
+// them through the normal retry lineage so the honest history is kept.
+
+/** Rows queued for longer than this without a status upgrade are "stuck". */
+export const STUCK_QUEUED_MINUTES = 10;
+
+function stuckQueuedWhere() {
+  return and(
+    eq(smsLogsTable.status, "queued"),
+    sql`${smsLogsTable.sentAt} < now() - (${STUCK_QUEUED_MINUTES} * INTERVAL '1 minute')`,
+    sql`NOT EXISTS (SELECT 1 FROM sms_logs r2 WHERE r2.retry_of_id = ${smsLogsTable.id})`,
+  );
+}
+
+/** Count of stuck-queued rows (no newer attempt) — recovery badge. */
+export async function stuckQueuedCount(): Promise<number> {
+  const [row] = await db
+    .select({ total: sql<number>`count(*)` })
+    .from(smsLogsTable)
+    .where(stuckQueuedWhere());
+  return Number(row?.total ?? 0);
+}
+
+export interface StuckRescueResult {
+  rescued: number;
+  accepted: number;
+  failed: number;
+  results: Array<{ originalLogId: number } & SmsRetryOutcome>;
+}
+
+/**
+ * Rescue every stuck-queued row: reclassify the original as `failed`
+ * ("rescued: stuck queued >N min"), then re-send it through attemptRetry
+ * so the new attempt gets its own honest lifecycle. Rows that already have
+ * a newer attempt are skipped (no duplicate spam). Cap keeps serverless
+ * timeouts safe — same wave concurrency as retryFailedSmsRows.
+ */
+export async function rescueStuckQueuedRows(max = RETRY_ALL_MAX): Promise<StuckRescueResult> {
+  const cap = Math.max(1, Math.min(max, RETRY_ALL_MAX));
+  const rows = await db
+    .select()
+    .from(smsLogsTable)
+    .where(stuckQueuedWhere())
+    .orderBy(smsLogsTable.sentAt) // oldest stuck first — the most lost ones
+    .limit(cap);
+
+  const result: StuckRescueResult = { rescued: 0, accepted: 0, failed: 0, results: [] };
+  if (!rows.length) return result;
+
+  const CONCURRENCY = 8;
+  for (let i = 0; i < rows.length; i += CONCURRENCY) {
+    const wave = rows.slice(i, i + CONCURRENCY);
+    const outcomes = await Promise.all(wave.map(async (row) => {
+      // Reclassify the original BEFORE re-sending: the retry guard only
+      // accepts failed/undelivered rows, and the honest history keeps the
+      // reason ("rescued") attached to the stuck row.
+      await db
+        .update(smsLogsTable)
+        .set({
+          status: "failed",
+          errorMessage: `Rescued: stuck in queued for >${STUCK_QUEUED_MINUTES} min with no gateway verdict — superseded by a fresh attempt.`,
+          errorCode: "stuck-queued",
+          statusUpdatedAt: new Date(),
+        })
+        .where(eq(smsLogsTable.id, row.id));
+      try {
+        return { originalLogId: row.id, ...(await attemptRetry(row)) };
+      } catch (err) {
+        return { originalLogId: row.id, retryLogId: null, status: null, error: err instanceof Error ? err.message : String(err) };
+      }
+    }));
+    for (const outcome of outcomes) {
+      result.rescued += 1;
+      if (outcome.error == null && outcome.status != null && outcome.status !== "failed") {
+        result.accepted += 1;
+      } else {
+        result.failed += 1;
+      }
+      result.results.push(outcome);
+    }
+  }
+  logger.info(
+    { rescued: result.rescued, accepted: result.accepted, failed: result.failed },
+    "Stuck-queue rescue finished",
+  );
+  return result;
+}
+
+/**
+ * Cancel a single stuck-queued row (admin says "this message must NOT go
+ * out again"). Only queued rows may be canceled — failed/sent/delivered
+ * rows are history. Status `canceled` is excluded from retryable sets, so
+ * a canceled row never comes back as spam.
+ */
+export async function cancelQueuedRow(logId: number): Promise<void> {
+  const [row] = await db.select().from(smsLogsTable).where(eq(smsLogsTable.id, logId)).limit(1);
+  if (!row) {
+    throw new SmsDeliveryError(`SMS log #${logId} not found.`, { provider: "retry", code: "retry-not-found" });
+  }
+  if (row.status !== "queued") {
+    throw new SmsDeliveryError(
+      `Log #${logId} is "${row.status}" — only queued messages can be canceled.`,
+      { provider: "retry", code: "retry-not-retryable" },
+    );
+  }
+  await db
+    .update(smsLogsTable)
+    .set({
+      status: "canceled",
+      errorMessage: "Canceled by an operator from the Recovery Center before the gateway reported a verdict.",
+      statusUpdatedAt: new Date(),
+    })
+    .where(eq(smsLogsTable.id, logId));
+  logger.info({ logId }, "Stuck queued SMS canceled by operator");
+}

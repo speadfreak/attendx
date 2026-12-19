@@ -4,7 +4,7 @@ import { GlowCard, SectionTitle, MeshBackground, GlowEmpty } from "@/components/
 import { GlowSkeleton } from "@/components/gx/Skeletons";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { MessageSquare, Save, Loader2, Variable, Eye, AlertTriangle } from "lucide-react";
+import { MessageSquare, Save, Loader2, Variable, Eye, AlertTriangle, Languages } from "lucide-react";
 
 /**
  * SMS TEMPLATE MANAGER — the present/late/absent messages were hardcoded.
@@ -15,6 +15,50 @@ import { MessageSquare, Save, Loader2, Variable, Eye, AlertTriangle } from "luci
 interface Templates { present: string; late: string; absent: string }
 
 const VARIABLES = ["{student_name}", "{time}", "{classroom}", "{status}", "{date}", "{school}"];
+
+/**
+ * Multilingual presets — Ethiopia's parents speak Amharic, Afaan Oromo and
+ * Tigrinya. One tap swaps all three templates to a language so the alert
+ * that lands on a parent's phone reads natively.
+ */
+const LANGUAGE_PRESETS: Array<{ name: string; note: string; templates: Templates }> = [
+  {
+    name: "English",
+    note: "default",
+    templates: {
+      present: "AttendX: {student_name} arrived in class at {time}. All is well.",
+      late: "AttendX: {student_name} arrived late to class at {time}.",
+      absent: "AttendX alert: {student_name} has not arrived in class. Please check immediately.",
+    },
+  },
+  {
+    name: "አማርኛ · Amharic",
+    note: "widely spoken in Addis Ababa & highlands",
+    templates: {
+      present: "AttendX: {student_name} ወደ ትምህርት ቤት ደረሰ። ሰዓት {time}። ሁሉም በሰላም ነው።",
+      late: "AttendX: {student_name} ወደ ትምህርት ቤት አሳልፎ ደረሰ። ሰዓት {time}።",
+      absent: "AttendX ማሳሰቢያ፦ {student_name} ወደ ትምህርት ቤት አልደረሰም። እባክዎ ወዲያውኑ ይመልከቱ።",
+    },
+  },
+  {
+    name: "Afaan Oromoo",
+    note: "widest first language in Ethiopia",
+    templates: {
+      present: "AttendX: {student_name} gara manaa barumsaa nagee dhufe. Sa'aatiin {time}.",
+      late: "AttendX: {student_name} daabee gara manaa barumsaa dhufe. Sa'aatiin {time}.",
+      absent: "AttendX: {student_name} gara manaa barumsaa hin dhufne. Maaloo akka dhiyeessan nu beeksisaa.",
+    },
+  },
+  {
+    name: "ትግርኛ · Tigrinya",
+    note: "Tigray region",
+    templates: {
+      present: "AttendX: {student_name} ናብ ቤት ትምህርቲ በቲ ሕሉፍ ደኣሪ ኣብ ትምህርቲ ተሰሚዑ። ሰዓት {time}።",
+      late: "AttendX: {student_name} ድሕሪ ሰዓት ናብ ቤት ትምህርቲ ኣተዉ። ሰዓት {time}።",
+      absent: "AttendX ሓብኣር፦ {student_name} ናብ ቤት ትምህርቲ ከይደኣሪ ኣይረኺብናን። በጃኹም ቐሊሑኩም ረኽቡ።",
+    },
+  },
+];
 
 function renderPreview(tpl: string): string {
   return tpl
@@ -79,6 +123,31 @@ export default function SmsTemplatesPage() {
             {saving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />} Save templates
           </button>
         </div>
+
+        {/* language presets */}
+        <GlowCard variant="gradient" className="p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <Languages size={13} className="text-emerald-400" />
+            <span className="text-[10px] uppercase tracking-widest text-foreground/40">Language presets — fill all three templates at once</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {LANGUAGE_PRESETS.map((p) => (
+              <button
+                key={p.name}
+                className="st-badge st-badge-green"
+                title={p.note}
+                onClick={() => {
+                  setTemplates((prev) => (prev ? { ...p.templates } : prev));
+                  setDirty(true);
+                  toast({ title: `${p.name} presets loaded`, description: "Review the preview texts, then save." });
+                }}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-[10px] text-foreground/35">Parents read these on a 2–3 USD phone — native-language absence alerts get answered, English ones get ignored.</p>
+        </GlowCard>
 
         {/* variables palette */}
         <GlowCard variant="gradient" className="p-4">
@@ -157,8 +226,8 @@ export default function SmsTemplatesPage() {
         <GlowCard variant="gradient" className="p-4">
           <p className="text-[11px] text-foreground/35 leading-relaxed">
             <strong className="text-foreground/60">How sending works:</strong> present, late & absent marks enqueue an SMS job; the worker
-            renders your template (student name, time, classroom) and delivers via Twilio when configured — otherwise the
-            message is recorded as a simulated delivery in SMS Logs. The end-of-day absent sweep marks every student
+            renders your template (student name, time, classroom) and delivers via the active gateway (TextBee Android-SIM,
+            AfroMessage or Twilio) — otherwise the message is recorded as a simulated delivery in SMS Logs. The end-of-day absent sweep marks every student
             without a record and notifies each parent with the absent template.
           </p>
         </GlowCard>

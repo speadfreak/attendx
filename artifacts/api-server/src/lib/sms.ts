@@ -25,6 +25,110 @@ export const TEXTBEE_BASE_URL = (process.env.TEXTBEE_BASE_URL ?? "https://api.te
  *  when verifying incoming webhook signatures. */
 export const TEXTBEE_WEBHOOK_SECRET = process.env.TEXTBEE_WEBHOOK_SECRET ?? null;
 
+// ── TextBee runtime configuration (DB-backed, editable in Operations) ──
+// Admins can manage the TextBee gateway WITHOUT touching Vercel env vars:
+// Operations → Gateway Manager persists textbeeApiKey / textbeeDeviceId /
+// textbeeSimSubscriptionId / textbeeBaseUrl into system_settings, and every
+// TextBee call resolves credentials through getTextbeeConfig() — DB value
+// wins, env var is the fallback. The API key is never returned to the
+// client in plaintext (masked in routes).
+export interface TextbeeRuntimeConfig {
+  apiKey: string | null;
+  deviceId: string | null;
+  simSubscriptionId: number | null;
+  baseUrl: string;
+  /** where the effective config came from — surfaced in the UI */
+  source: "db" | "env" | "none";
+}
+
+let textbeeCfgCache: { value: TextbeeRuntimeConfig; at: number } | null = null;
+const TEXTBEE_CFG_TTL_MS = 15_000;
+
+export function invalidateTextbeeConfigCache(): void {
+  textbeeCfgCache = null;
+}
+
+export async function getTextbeeConfig(forceFresh = false): Promise<TextbeeRuntimeConfig> {
+  if (!forceFresh && textbeeCfgCache && Date.now() - textbeeCfgCache.at < TEXTBEE_CFG_TTL_MS) {
+    return textbeeCfgCache.value;
+  }
+  let dbApiKey: string | null = null;
+  let dbDeviceId: string | null = null;
+  let dbSimId: number | null = null;
+  let dbBaseUrl: string | null = null;
+  try {
+    const { settingValue } = await import("./system-settings");
+    const key = await settingValue<unknown>("textbeeApiKey", null);
+    if (typeof key === "string" && key.trim().length >= 8) dbApiKey = key.trim();
+    const dev = await settingValue<unknown>("textbeeDeviceId", null);
+    if (typeof dev === "string" && dev.trim().length >= 6) dbDeviceId = dev.trim();
+    const sim = await settingValue<unknown>("textbeeSimSubscriptionId", null);
+    if (typeof sim === "number" && Number.isFinite(sim)) dbSimId = sim;
+    if (typeof sim === "string" && sim.trim() !== "" && Number.isFinite(Number(sim))) dbSimId = Number(sim);
+    const url = await settingValue<unknown>("textbeeBaseUrl", null);
+    if (typeof url === "string" && /^https?:\/\//.test(url.trim())) dbBaseUrl = url.trim().replace(/\/$/, "");
+  } catch {
+    /* settings table unavailable — env fallback below */
+  }
+  const value: TextbeeRuntimeConfig = dbApiKey
+    ? {
+        apiKey: dbApiKey,
+        deviceId: dbDeviceId ?? TEXTBEE_DEVICE_ID,
+        simSubscriptionId: dbSimId ?? (TEXTBEE_SIM_SUBSCRIPTION_ID != null ? TEXTBEE_SIM_SUBSCRIPTION_ID : null),
+        baseUrl: dbBaseUrl ?? TEXTBEE_BASE_URL,
+        source: "db",
+      }
+    : {
+        apiKey: TEXTBEE_API_KEY,
+        deviceId: TEXTBEE_DEVICE_ID,
+        simSubscriptionId: TEXTBEE_SIM_SUBSCRIPTION_ID != null ? TEXTBEE_SIM_SUBSCRIPTION_ID : null,
+        baseUrl: TEXTBEE_BASE_URL,
+        source: TEXTBEE_API_KEY ? "env" : "none",
+      };
+  textbeeCfgCache = { value, at: Date.now() };
+  return value;
+}
+
+/** TextBee is usable when a key resolves from the DB settings OR the env. */
+export async function textbeeEnabledAsync(): Promise<boolean> {
+  return (await getTextbeeConfig()).apiKey != null;
+}
+
+/**
+ * Async provider resolution — the DB-managed upgrade of activeSmsProvider().
+ * Honors a DB-stored `smsPreferredProvider` (Operations → Gateway Manager)
+ * ahead of the env precedence chain, then falls back to whatever gateways
+ * are actually configured (TextBee → AfroMessage → Twilio → simulation).
+ */
+export async function activeSmsProviderAsync(): Promise<SmsProviderName> {
+  const forced = (process.env.SMS_PROVIDER ?? "").toLowerCase();
+  let preferred: string | null = null;
+  try {
+    const { settingValue } = await import("./system-settings");
+    const stored = await settingValue<unknown>("smsPreferredProvider", null);
+    if (typeof stored === "string") preferred = stored;
+  } catch {
+    /* settings unavailable — env precedence below */
+  }
+  const pick = (name: string): boolean => {
+    switch (name) {
+      case "textbee": return textbeeEnabled();
+      case "afromessage": return afroMessageEnabled();
+      case "twilio": return twilioEnabled();
+      case "simulation": return true;
+      default: return false;
+    }
+  };
+  for (const candidate of [preferred, forced === "" ? null : forced]) {
+    if (candidate && pick(candidate)) return candidate as SmsProviderName;
+  }
+  // Automatic chain — TextBee resolves through the DB-backed config too.
+  if (await textbeeEnabledAsync()) return "textbee";
+  if (afroMessageEnabled()) return "afromessage";
+  if (twilioEnabled()) return "twilio";
+  return "simulation";
+}
+
 // ── AfroMessage credentials (Ethiopia-native SMS gateway) — env only ──
 // The API token is the JWT issued by api.afromessage.com → Tokens. Its
 // payload carries the account `identifier` (system short-code id), which we
@@ -447,20 +551,24 @@ export function textbeeWebhookUrl(): string | null {
 /**
  * TextBee REST helper — every call authenticates with the `x-api-key` header.
  * Returns { ok, status, json } without throwing so callers can shape errors.
+ * Credentials come from the DB-backed runtime config (Operations → Gateway
+ * Manager), falling back to env vars.
  */
 async function textbeeRequest<T>(
   method: "GET" | "POST" | "PATCH",
   path: string,
   body?: unknown,
   timeoutMs = 12_000,
+  cfg?: TextbeeRuntimeConfig,
 ): Promise<{ ok: boolean; status: number; json: T | null; raw: string }> {
+  const config = cfg ?? (await getTextbeeConfig());
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${TEXTBEE_BASE_URL}${path}`, {
+    const res = await fetch(`${config.baseUrl}${path}`, {
       method,
       headers: {
-        "x-api-key": TEXTBEE_API_KEY ?? "",
+        "x-api-key": config.apiKey ?? "",
         ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
         Accept: "application/json",
       },
@@ -497,9 +605,10 @@ export interface TextbeeDeviceView {
 }
 
 /** List the gateway phones registered on the TextBee account (read-only). */
-export async function textbeeListDevices(): Promise<TextbeeDeviceView[] | null> {
-  if (!TEXTBEE_API_KEY) return null;
-  const res = await textbeeRequest<{ data?: TextbeeDeviceView[] }>("GET", "/gateway/devices", undefined, 8_000);
+export async function textbeeListDevices(cfg?: TextbeeRuntimeConfig): Promise<TextbeeDeviceView[] | null> {
+  const config = cfg ?? (await getTextbeeConfig());
+  if (!config.apiKey) return null;
+  const res = await textbeeRequest<{ data?: TextbeeDeviceView[] }>("GET", "/gateway/devices", undefined, 8_000, config);
   return res.ok && res.json?.data ? res.json.data : null;
 }
 
@@ -510,27 +619,28 @@ export async function textbeeListDevices(): Promise<TextbeeDeviceView[] | null> 
  * the delivery webhook (SMS_STATUS_UPDATED / MESSAGE_DELIVERED / FAILED) or
  * the reconcile sweep polling GET /gateway/messages.
  */
-export async function textbeeSend(params: { to: string; body: string }): Promise<TextbeeSendResult> {
-  if (!TEXTBEE_API_KEY) {
-    throw new SmsDeliveryError("TextBee is not configured: TEXTBEE_API_KEY is missing.", {
+export async function textbeeSend(params: { to: string; body: string }, cfg?: TextbeeRuntimeConfig): Promise<TextbeeSendResult> {
+  const config = cfg ?? (await getTextbeeConfig());
+  if (!config.apiKey) {
+    throw new SmsDeliveryError("TextBee is not configured: no API key is stored (Operations → Gateway Manager) and TEXTBEE_API_KEY is missing.", {
       provider: "textbee",
       code: "tb-auth",
-      fix: "Add TEXTBEE_API_KEY in Vercel → Settings → Environment Variables (textbee.dev → Dashboard → API Keys).",
+      fix: "Save the TextBee API key in Operations → Gateway Manager (textbee.dev → Dashboard → API Keys), or set TEXTBEE_API_KEY in Vercel → Settings → Environment Variables.",
     });
   }
 
   const payload: Record<string, unknown> = { recipients: [params.to], message: params.body };
-  if (TEXTBEE_DEVICE_ID) payload.deviceId = TEXTBEE_DEVICE_ID;
-  if (TEXTBEE_SIM_SUBSCRIPTION_ID != null) payload.simSubscriptionId = TEXTBEE_SIM_SUBSCRIPTION_ID;
+  if (config.deviceId) payload.deviceId = config.deviceId;
+  if (config.simSubscriptionId != null) payload.simSubscriptionId = config.simSubscriptionId;
 
   let res: Awaited<ReturnType<typeof textbeeRequest<TextbeeSendData>>>;
   try {
     // A pinned device routes through /devices/:id/send-sms; otherwise textbee
     // resolves the default (or freshest-heartbeat enabled) device itself.
-    const path = TEXTBEE_DEVICE_ID
-      ? `/gateway/devices/${encodeURIComponent(TEXTBEE_DEVICE_ID)}/send-sms`
+    const path = config.deviceId
+      ? `/gateway/devices/${encodeURIComponent(config.deviceId)}/send-sms`
       : "/gateway/send-sms";
-    res = await textbeeRequest<TextbeeSendData>("POST", path, payload);
+    res = await textbeeRequest<TextbeeSendData>("POST", path, payload, 12_000, config);
   } catch (err) {
     throw new SmsDeliveryError(`TextBee unreachable: ${err instanceof Error ? err.message : String(err)}`, {
       provider: "textbee",
@@ -628,8 +738,9 @@ export async function getTextbeeSigningSecret(): Promise<string | null> {
  * throw — the reconcile sweep + diagnostics carry the visibility.
  */
 export async function ensureTextbeeWebhook(): Promise<{ ok: boolean; detail: string }> {
-  if (!TEXTBEE_API_KEY || !PUBLIC_BASE_URL) {
-    return { ok: false, detail: "TEXTBEE_API_KEY or PUBLIC_BASE_URL missing" };
+  const cfg = await getTextbeeConfig();
+  if (!cfg.apiKey || !PUBLIC_BASE_URL) {
+    return { ok: false, detail: "TextBee API key (DB/env) or PUBLIC_BASE_URL missing" };
   }
   if (webhookEnsure && Date.now() - webhookEnsureAt < WEBHOOK_ENSURE_TTL_MS) return webhookEnsure;
 
@@ -1011,7 +1122,7 @@ export async function sendSms(params: {
   const { studentId, message, retryOfId } = params;
   const config = await getSmsSenderConfig();
   const to = normalizePhone(params.parentPhone, config.defaultCountry);
-  const providerBase = activeSmsProvider();
+  const providerBase = await activeSmsProviderAsync();
   if ((providerBase === "afromessage" || providerBase === "textbee") && config.channelMode === "whatsapp") {
     // AfroMessage / TextBee have no WhatsApp channel — honor the admin's
     // intent as best we can by still sending SMS rather than dropping the

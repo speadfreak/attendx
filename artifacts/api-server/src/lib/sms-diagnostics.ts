@@ -1,5 +1,5 @@
 import { db, studentsTable } from "@workspace/db";
-import { twilioEnabled, getSmsSenderConfig, normalizePhone, activeSmsProvider, afroMessageEnabled, afroIdentifierId, textbeeEnabled, textbeeListDevices, textbeeWebhookUrl, ensureTextbeeWebhook, getTextbeeSigningSecret, type SmsSenderConfig } from "./sms";
+import { twilioEnabled, getSmsSenderConfig, normalizePhone, activeSmsProviderAsync, afroMessageEnabled, afroIdentifierId, textbeeEnabledAsync, textbeeListDevices, textbeeWebhookUrl, ensureTextbeeWebhook, getTextbeeSigningSecret, type SmsSenderConfig } from "./sms";
 import { logger } from "./logger";
 
 /**
@@ -217,7 +217,7 @@ function maskIdentifier(id: string | null): string | null {
 
 export async function runSmsDiagnostics(): Promise<SmsDiagnostics> {
   const config: SmsSenderConfig = await getSmsSenderConfig(true);
-  const provider = activeSmsProvider();
+  const provider = await activeSmsProviderAsync();
   const diagnostics: SmsDiagnostics = {
     checkedAt: new Date().toISOString(),
     provider,
@@ -229,7 +229,7 @@ export async function runSmsDiagnostics(): Promise<SmsDiagnostics> {
       callbackConfigured: !!(process.env.PUBLIC_BASE_URL ?? process.env.TWILIO_STATUS_CALLBACK_BASE),
     },
     textbee: {
-      enabled: textbeeEnabled(),
+      enabled: await textbeeEnabledAsync(),
       error: null,
       device: null,
       webhook: {

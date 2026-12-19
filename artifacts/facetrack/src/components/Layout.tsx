@@ -13,6 +13,7 @@ import {
   FileText, MessageSquare, LogOut, UserCog, Menu, X, ServerCog,
   QrCode, DoorOpen, ScrollText, ShieldAlert, Search, Command, ScanFace,
   MapPin, Download, PanelLeftClose, PanelLeftOpen, Usb,
+  TerminalSquare, BriefcaseBusiness,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -66,6 +67,8 @@ const PAGE_THEMES: Record<string, string> = {
   "/admins": "gx-theme-default",
   "/operations": "gx-theme-operations",
   "/gates": "gx-theme-gates",
+  "/terminal": "gx-theme-operations",
+  "/hr": "gx-theme-default",
 };
 
 /** Same flat nav order as before, now grouped for section headers/rail separators. */
@@ -106,7 +109,9 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/audit",         label: "Audit Trail",    icon: ScrollText,    roles: ["super_admin", "admin"] },
       { href: "/sms-templates", label: "SMS Templates",  icon: MessageSquare, roles: ["super_admin", "admin"] },
       { href: "/admins",        label: "Admins",         icon: UserCog,       roles: ["super_admin", "admin"] },
+      { href: "/hr",            label: "HR Center",      icon: BriefcaseBusiness, roles: ["super_admin", "admin"] },
       { href: "/operations",    label: "Operations",     icon: ServerCog,     roles: ["super_admin", "admin"] },
+      { href: "/terminal",      label: "Ops Terminal",   icon: TerminalSquare, roles: ["super_admin"] },
       { href: "/gates",         label: "Gates & Geofence", icon: MapPin,      roles: ["super_admin", "admin"] },
       { href: "/arduino",       label: "Arduino Lab",    icon: Usb,           roles: ["super_admin", "admin"] },
     ],

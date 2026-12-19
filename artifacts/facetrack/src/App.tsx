@@ -28,6 +28,8 @@ import SmsTemplatesPage from "@/pages/SmsTemplatesPage";
 import AuditPage from "@/pages/AuditPage";
 import CameraNodePage from "@/pages/CameraNodePage";
 import ArduinoPage from "@/pages/ArduinoPage";
+import OpsTerminalPage from "@/pages/OpsTerminalPage";
+import HrPage from "@/pages/HrPage";
 
 const queryClient = new QueryClient();
 
@@ -100,6 +102,8 @@ function Router() {
       <Route path="/audit">{() => <ProtectedRoute component={AuditPage} roles={["super_admin", "admin"]} />}</Route>
       <Route path="/admins">{() => <ProtectedRoute component={AdminsPage} roles={["super_admin", "admin"]} />}</Route>
       <Route path="/operations">{() => <ProtectedRoute component={OperationsPage} roles={["super_admin", "admin"]} />}</Route>
+      <Route path="/terminal">{() => <ProtectedRoute component={OpsTerminalPage} roles={["super_admin"]} />}</Route>
+      <Route path="/hr">{() => <ProtectedRoute component={HrPage} roles={["super_admin", "admin"]} />}</Route>
       <Route path="/gates">{() => <ProtectedRoute component={GatesPage} roles={["super_admin", "admin"]} />}</Route>
       {/* Phase 7 — phone gate camera node: PUBLIC route, authenticated by its
           paired device token (the phone has no admin login). Renders outside

@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { db, smsLogsTable } from "@workspace/db";
 import { and, desc, eq, inArray, like } from "drizzle-orm";
-import { mapAfroStatus, mapTwilioStatus, mapTextbeeStatus, normalizePhone, AFROMESSAGE_CALLBACK_SECRET, getTextbeeSigningSecret, textbeeEnabled } from "../lib/sms";
+import { mapAfroStatus, mapTwilioStatus, mapTextbeeStatus, normalizePhone, AFROMESSAGE_CALLBACK_SECRET, getTextbeeSigningSecret, textbeeEnabledAsync } from "../lib/sms";
 import { logger } from "../lib/logger";
 import { publishEvent } from "../lib/events";
 
@@ -304,7 +304,7 @@ const TEXTBEE_EVENTS: Record<string, string | null> = {
 
 router.post("/webhooks/textbee", (req: Request, res: Response): void => {
   void (async () => {
-    const secret = textbeeEnabled() ? await getTextbeeSigningSecret() : null;
+    const secret = (await textbeeEnabledAsync()) ? await getTextbeeSigningSecret() : null;
     if (secret && !validTextbeeSignature(req, secret)) {
       logger.warn(
         { hasTextbeeSig: !!req.header("x-textbee-signature"), hasLegacySig: !!req.header("x-signature") },

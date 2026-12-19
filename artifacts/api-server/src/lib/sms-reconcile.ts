@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNotNull, like, lt, sql } from "drizzle-orm";
 import { db, smsLogsTable } from "@workspace/db";
-import { mapTwilioStatus, mapTextbeeStatus, normalizePhone, getSmsSenderConfig, textbeeEnabled } from "./sms";
+import { mapTwilioStatus, mapTextbeeStatus, normalizePhone, getSmsSenderConfig, textbeeEnabledAsync } from "./sms";
 import { logger } from "./logger";
 import { publishEvent } from "./events";
 
@@ -173,8 +173,9 @@ function indexTextbeeMessages(messages: TextbeeMessageView[]): TextbeeIndex {
 }
 
 async function fetchTextbeeMessages(cutoffIso: string): Promise<TextbeeMessageView[] | null> {
-  const { TEXTBEE_API_KEY, TEXTBEE_BASE_URL } = await import("./sms");
-  if (!TEXTBEE_API_KEY) return null;
+  const { getTextbeeConfig } = await import("./sms");
+  const cfg = await getTextbeeConfig();
+  if (!cfg.apiKey) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
@@ -184,8 +185,8 @@ async function fetchTextbeeMessages(cutoffIso: string): Promise<TextbeeMessageVi
       limit: String(TEXTBEE_FETCH_LIMIT),
       from: cutoffIso,
     });
-    const res = await fetch(`${TEXTBEE_BASE_URL}/gateway/messages?${qs.toString()}`, {
-      headers: { "x-api-key": TEXTBEE_API_KEY, Accept: "application/json" },
+    const res = await fetch(`${cfg.baseUrl}/gateway/messages?${qs.toString()}`, {
+      headers: { "x-api-key": cfg.apiKey, Accept: "application/json" },
       signal: controller.signal,
     });
     if (!res.ok) return null;
@@ -304,7 +305,7 @@ export async function reconcilePendingSms(limit = 25, minAgeSeconds = MIN_AGE_SE
       summary.errors += 1;
     }));
   }
-  if (textbeeEnabled()) {
+  if (await textbeeEnabledAsync()) {
     tasks.push(reconcileTextbeeRows(summary, cutoff, limit).catch((err) => {
       logger.warn({ err }, "textbee reconcile branch failed");
       summary.errors += 1;

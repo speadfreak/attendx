@@ -25,6 +25,8 @@ import webhooksRouter from "./webhooks";
 import fraudRouter from "./fraud";
 import gatesRouter from "./gates";
 import arduinoRouter from "./arduino";
+import opsConsoleRouter from "./ops-console";
+import hrRouter from "./hr";
 
 const router: IRouter = Router();
 
@@ -54,5 +56,7 @@ router.use(webhooksRouter);
 router.use(fraudRouter);
 router.use(gatesRouter);
 router.use(arduinoRouter);
+router.use(opsConsoleRouter);
+router.use(hrRouter);
 
 export default router;

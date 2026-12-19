@@ -42,6 +42,10 @@ import type {
 } from "@/lib/api";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SmsHealthCard } from "@/components/SmsHealthCard";
+import { GatewayManager } from "@/components/ops/GatewayManager";
+import { RecoveryCenter } from "@/components/ops/RecoveryCenter";
+import { ParentReach } from "@/components/ops/ParentReach";
+import { OpsTerminal } from "@/components/ops/OpsTerminal";
 import { CameraNetworkCard } from "@/components/CameraNetworkCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -440,7 +444,7 @@ export default function OperationsPage() {
             </div>
             <h1 className="gx-title-gradient text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">Operations</h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-violet-200/60">
-              Device health, attendance processing, and review controls in one place.
+              Device health, attendance processing, review controls — plus the full parent-alert backbone: gateway manager, recovery center, parent reach, and the ops terminal.
             </p>
           </div>
           <div className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium ${
@@ -863,6 +867,12 @@ export default function OperationsPage() {
               </form>}
         </article>
       </section>
+
+      {/* ── Notification backbone: gateways, recovery, reach, terminal ── */}
+      <GatewayManager />
+      <RecoveryCenter />
+      <ParentReach />
+      <OpsTerminal compact />
 
       <section className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
         <article className={`${panel} p-5 sm:p-6`}>
