@@ -389,7 +389,7 @@ export default function SmsLogsPage() {
                           {log.parentPhone}
                         </div>
                         {log.channel && log.channel !== "sms" && (
-                          <div className="text-[10px] uppercase tracking-wide text-muted-foreground/70">{log.channel}</div>
+                          <div className="text-[10px] tracking-wide text-muted-foreground/70">{log.channel}</div>
                         )}
                       </TableCell>
                       <TableCell>

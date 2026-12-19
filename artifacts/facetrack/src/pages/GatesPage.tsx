@@ -219,7 +219,7 @@ export default function GatesPage() {
       const saved = await api.upsertGate(form.gateId.trim(), body);
       toast({
         title: editing ? "Gate updated" : "Gate created",
-        description: `${saved.gateId} · ${saved.latitude != null ? "geofence on" : "geofence off"}`,
+        description: `${saved.gateId} — ${saved.latitude != null ? "geofence on" : "geofence off"}`,
       });
       setEditorOpen(false);
       void queryClient.invalidateQueries({ queryKey: ["gates"] });
@@ -254,11 +254,11 @@ export default function GatesPage() {
             className="gx-title-gradient"
             sub={
               gates.length
-                ? `${gates.length} gate${gates.length === 1 ? "" : "s"} · ${geofencedCount} geofenced`
-                : "PHYSICAL GATES · GPS GEOFENCE FOR QR SCANS"
+                ? `${gates.length} gate${gates.length === 1 ? "" : "s"} — ${geofencedCount} geofenced`
+                : "PHYSICAL GATES — GPS GEOFENCE FOR QR SCANS"
             }
           >
-            GATES & GEOFENCE
+            Gates & geofence
           </SectionTitle>
           <GradientButton onClick={openCreate} className="!py-3 min-h-11">
             <Plus size={15} /> Add gate
@@ -326,23 +326,23 @@ export default function GatesPage() {
                   {/* geofence details */}
                   <div className="grid grid-cols-2 gap-2 mt-4 text-xs">
                     <div className="rounded-lg bg-muted border border-foreground/10 px-3 py-2">
-                      <p className="text-[9px] uppercase tracking-widest text-foreground/30 mb-0.5">Latitude</p>
+                      <p className="text-[9px] text-foreground/30 mb-0.5">Latitude</p>
                       <p className="font-mono text-foreground/70">
                         {gate.latitude == null ? "—" : gate.latitude.toFixed(4)}
                       </p>
                     </div>
                     <div className="rounded-lg bg-muted border border-foreground/10 px-3 py-2">
-                      <p className="text-[9px] uppercase tracking-widest text-foreground/30 mb-0.5">Longitude</p>
+                      <p className="text-[9px] text-foreground/30 mb-0.5">Longitude</p>
                       <p className="font-mono text-foreground/70">
                         {gate.longitude == null ? "—" : gate.longitude.toFixed(4)}
                       </p>
                     </div>
                     <div className="rounded-lg bg-muted border border-foreground/10 px-3 py-2">
-                      <p className="text-[9px] uppercase tracking-widest text-foreground/30 mb-0.5">Radius</p>
+                      <p className="text-[9px] text-foreground/30 mb-0.5">Radius</p>
                       <p className="font-mono text-foreground/70">{gate.geofenceRadiusM} m</p>
                     </div>
                     <div className="rounded-lg bg-muted border border-foreground/10 px-3 py-2">
-                      <p className="text-[9px] uppercase tracking-widest text-foreground/30 mb-0.5">Terminals</p>
+                      <p className="text-[9px] text-foreground/30 mb-0.5">Terminals</p>
                       <p className="font-mono text-foreground/70">{gate.terminalIds.length}</p>
                     </div>
                   </div>

@@ -17,7 +17,7 @@ import { useToast } from "@/hooks/use-toast";
  */
 
 const inputCls = "w-full rounded-lg border border-foreground/10 bg-muted px-3 py-2 text-sm text-foreground/85 placeholder:text-muted-foreground/70 focus:border-purple-500/50 focus:outline-none";
-const labelCls = "text-[10px] font-semibold uppercase tracking-widest text-foreground/40";
+const labelCls = "text-[10px] font-semibold text-foreground/40";
 const smallBtn = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-foreground/10 bg-foreground/5 px-3 text-xs font-medium text-foreground/75 transition-colors hover:bg-foreground/10 disabled:opacity-40";
 const primaryBtn = "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg bg-purple-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-purple-500 disabled:opacity-40";
 
@@ -202,7 +202,7 @@ export function SmsHealthCard({ chrome = "glow" }: { chrome?: "glow" | "panel" }
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2 min-w-0">
           <MessageSquare size={14} className="text-amber-300 shrink-0" />
-          <h3 className="text-sm font-semibold uppercase tracking-widest gx-gradient-text">SMS DELIVERY HEALTH</h3>
+          <h3 className="text-sm font-semibold gx-gradient-text">SMS delivery health</h3>
         </div>
         <StatusBadge
           value={textbeeActive ? "valid" : afroActive ? "valid" : settings?.smsMessagingServiceSid ? "valid" : "pending"}
@@ -255,7 +255,7 @@ export function SmsHealthCard({ chrome = "glow" }: { chrome?: "glow" | "panel" }
             <p className="mt-0.5 text-[11px] leading-relaxed text-emerald-100/70">
               Messages go out over the school phone's SIM (ethio tel / Safaricom) — no international corridor, nothing to geo-block.
               {textbeeDevice
-                ? ` Device ${textbeeDevice.model || textbeeDevice.name || "online"}${textbeeDevice.heartbeatAgeSeconds != null ? ` · heartbeat ${textbeeDevice.heartbeatAgeSeconds < 90 ? "live" : `${Math.round(textbeeDevice.heartbeatAgeSeconds / 60)} min ago`}` : ""}${textbeeDevice.batteryPct != null ? ` · battery ${textbeeDevice.batteryPct}%${textbeeDevice.batteryCharging ? " (charging)" : ""}` : ""}.`
+                ? ` Device ${textbeeDevice.model || textbeeDevice.name || "online"}${textbeeDevice.heartbeatAgeSeconds != null ? ` — heartbeat ${textbeeDevice.heartbeatAgeSeconds < 90 ? "live" : `${Math.round(textbeeDevice.heartbeatAgeSeconds / 60)} min ago`}` : ""}${textbeeDevice.batteryPct != null ? ` — battery ${textbeeDevice.batteryPct}%${textbeeDevice.batteryCharging ? " (charging)" : ""}` : ""}.`
                 : " Delivery verdicts stream to /api/webhooks/textbee."}
             </p>
             {textbeeDevice && textbeeDevice.sims.length > 0 && (
@@ -263,7 +263,7 @@ export function SmsHealthCard({ chrome = "glow" }: { chrome?: "glow" | "panel" }
                 {textbeeDevice.sims.map((sim) => (
                   <span key={sim.subscriptionId ?? sim.carrier} className="inline-flex items-center gap-1 rounded-md border border-foreground/10 bg-foreground/5 px-1.5 py-0.5 font-mono text-[10px] text-foreground/60">
                     <span className={`h-1.5 w-1.5 rounded-full ${(sim.serviceState ?? "").toUpperCase() === "IN_SERVICE" ? "bg-emerald-400" : "bg-red-400"}`} />
-                    SIM {sim.subscriptionId ?? "?"} · {sim.carrier ?? "unknown"}
+                    SIM {sim.subscriptionId ?? "?"} — {sim.carrier ?? "unknown"}
                   </span>
                 ))}
               </p>
@@ -282,8 +282,8 @@ export function SmsHealthCard({ chrome = "glow" }: { chrome?: "glow" | "panel" }
             </p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-emerald-100/70">
               Identifier <span className="font-mono">{afroStatus.identifierId ?? "(not detected)"}</span>
-              {" · sender "}{afroStatus.senderName ? <span className="font-mono">{afroStatus.senderName}</span> : "default short code"}
-              {afroStatus.callbackConfigured ? " · delivery callbacks enabled (verdicts update automatically)" : " · set PUBLIC_BASE_URL to receive delivery verdicts"}
+              {" — sender "}{afroStatus.senderName ? <span className="font-mono">{afroStatus.senderName}</span> : "default short code"}
+              {afroStatus.callbackConfigured ? " — delivery callbacks enabled (verdicts update automatically)" : " — set PUBLIC_BASE_URL to receive delivery verdicts"}
             </p>
           </div>
         </div>
@@ -369,7 +369,7 @@ export function SmsHealthCard({ chrome = "glow" }: { chrome?: "glow" | "panel" }
               onChange={(e) => setAfroSenderName(e.target.value)}
               placeholder="ATTENDX (registered in AfroMessage dashboard)"
               maxLength={11}
-              className={`${inputCls} font-mono uppercase`}
+              className={`${inputCls} font-mono`}
             />
           </div>
         </div>
@@ -434,7 +434,7 @@ export function SmsHealthCard({ chrome = "glow" }: { chrome?: "glow" | "panel" }
               </p>
             </div>
             <p className="mt-1 text-foreground/45 font-mono break-all">
-              to: {testResult.normalizedTo} · via: {testResult.sender.via}{testResult.sender.afroSenderName ? ` (${testResult.sender.afroSenderName})` : ""}{testResult.sender.messagingServiceSid ? ` (${testResult.sender.messagingServiceSid.slice(0, 10)}…)` : ""}
+              to: {testResult.normalizedTo} — via: {testResult.sender.via}{testResult.sender.afroSenderName ? ` (${testResult.sender.afroSenderName})` : ""}{testResult.sender.messagingServiceSid ? ` (${testResult.sender.messagingServiceSid.slice(0, 10)}…)` : ""}
             </p>
             {testResult.attempts.map((a, i) => (
               <p key={i} className="mt-1 text-foreground/55">
@@ -480,7 +480,7 @@ export function SmsHealthCard({ chrome = "glow" }: { chrome?: "glow" | "panel" }
                     <CircleDollarSign size={11} className="text-amber-300" /> balance: {diagnostics.twilio.balance ?? "?"} {diagnostics.twilio.currency ?? ""}
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-lg border border-foreground/10 bg-foreground/5 px-2 py-1 text-foreground/60">
-                    <Globe size={11} className="text-cyan-300" /> numbers: {diagnostics.numbers.length} · services: {diagnostics.messagingServices.length}
+                    <Globe size={11} className="text-cyan-300" /> numbers: {diagnostics.numbers.length} — services: {diagnostics.messagingServices.length}
                   </span>
                 </div>
               )}
@@ -495,7 +495,7 @@ export function SmsHealthCard({ chrome = "glow" }: { chrome?: "glow" | "panel" }
                       <div key={svc.sid} className="flex flex-wrap items-center gap-2 rounded-lg border border-foreground/10 bg-foreground/5 px-3 py-2">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-medium text-foreground/80">{svc.friendlyName}</p>
-                          <p className="truncate font-mono text-[10px] text-foreground/35" title={svc.sid}>{svc.sid} · {svc.poolSize} number(s) in pool{svc.usecase ? ` · ${svc.usecase}` : ""}</p>
+                          <p className="truncate font-mono text-[10px] text-foreground/35" title={svc.sid}>{svc.sid} — {svc.poolSize} number(s) in pool{svc.usecase ? ` — ${svc.usecase}` : ""}</p>
                         </div>
                         <button
                           type="button"
@@ -517,13 +517,13 @@ export function SmsHealthCard({ chrome = "glow" }: { chrome?: "glow" | "panel" }
                     {diagnostics.destinations.map((d) => (
                       <span
                         key={d.prefix}
-                        title={`${d.parents} parent number(s) · ${d.reachable ? `~$${d.pricePerSms ?? "?"}/SMS` : "no outbound pricing — likely unreachable"}`}
+                        title={`${d.parents} parent number(s) — ${d.reachable ? `~$${d.pricePerSms ?? "?"}/SMS` : "no outbound pricing — likely unreachable"}`}
                         className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] ${
                           d.reachable ? "border-emerald-400/20 bg-emerald-400/[0.05] text-emerald-200/80" : "border-red-400/25 bg-red-400/[0.06] text-red-200/85"
                         }`}
                       >
                         <span className={`h-1.5 w-1.5 rounded-full ${d.reachable ? "bg-emerald-400" : "bg-red-400"}`} />
-                        {d.country} {d.prefix} · {d.parents} parent{d.parents === 1 ? "" : "s"}{d.reachable && d.pricePerSms ? ` · $${d.pricePerSms}/SMS` : ""}
+                        {d.country} {d.prefix} — {d.parents} parent{d.parents === 1 ? "" : "s"}{d.reachable && d.pricePerSms ? ` — $${d.pricePerSms}/SMS` : ""}
                       </span>
                     ))}
                   </div>

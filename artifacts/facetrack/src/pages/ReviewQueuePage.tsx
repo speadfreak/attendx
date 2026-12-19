@@ -103,8 +103,8 @@ export default function ReviewQueuePage() {
       <MeshBackground />
       <div className="relative z-10 space-y-5 max-w-6xl mx-auto">
         <div className="gx-page-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <SectionTitle className="gx-title-gradient" sub="AMBIGUOUS FACE MATCHES · ONE-CLICK DECISIONS">
-            REVIEW QUEUE
+          <SectionTitle className="gx-title-gradient" sub="Ambiguous face matches — one-click decisions">
+            Review queue
           </SectionTitle>
           <div className="flex items-center gap-2">
             <span className="gx-chip gx-chip-amber">
@@ -163,7 +163,7 @@ export default function ReviewQueuePage() {
                       <div>
                         <p className="text-sm font-semibold text-foreground/85">{review.studentName ?? "Unknown face"}</p>
                         <p className="text-[10px] text-foreground/35">
-                          {review.classroomName ?? "no classroom"} · {review.source} · {format(new Date(review.createdAt), "HH:mm")}
+                          {review.classroomName ?? "no classroom"} — {review.source} — {format(new Date(review.createdAt), "HH:mm")}
                         </p>
                       </div>
                     </div>
@@ -179,13 +179,13 @@ export default function ReviewQueuePage() {
 
                   {/* descriptor fingerprint */}
                   <div className="rounded-xl bg-muted border border-foreground/10 p-3 mb-4">
-                    <p className="text-[9px] uppercase tracking-widest text-foreground/30 mb-2">Captured face signature</p>
+                    <p className="text-[9px] text-foreground/30 mb-2">Captured face signature</p>
                     <FingerprintArt seed={review.id} tone={tone} />
                   </div>
 
                   {/* candidates */}
                   <div className="space-y-1.5 mb-4">
-                    <p className="text-[9px] uppercase tracking-widest text-foreground/30 mb-1">Top candidates</p>
+                    <p className="text-[9px] text-foreground/30 mb-1">Top candidates</p>
                     {!cands ? (
                       <GlowSkeleton className="h-16 !rounded-lg" />
                     ) : cands.candidates.length === 0 ? (

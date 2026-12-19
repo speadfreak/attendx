@@ -32,7 +32,7 @@ const LANGUAGE_PRESETS: Array<{ name: string; note: string; templates: Templates
     },
   },
   {
-    name: "አማርኛ · Amharic",
+    name: "አማርኛ — Amharic",
     note: "widely spoken in Addis Ababa & highlands",
     templates: {
       present: "AttendX: {student_name} ወደ ትምህርት ቤት ደረሰ። ሰዓት {time}። ሁሉም በሰላም ነው።",
@@ -50,7 +50,7 @@ const LANGUAGE_PRESETS: Array<{ name: string; note: string; templates: Templates
     },
   },
   {
-    name: "ትግርኛ · Tigrinya",
+    name: "ትግርኛ — Tigrinya",
     note: "Tigray region",
     templates: {
       present: "AttendX: {student_name} ናብ ቤት ትምህርቲ በቲ ሕሉፍ ደኣሪ ኣብ ትምህርቲ ተሰሚዑ። ሰዓት {time}።",
@@ -112,8 +112,8 @@ export default function SmsTemplatesPage() {
       <MeshBackground />
       <div className="relative z-10 space-y-5 max-w-4xl mx-auto">
         <div className="gx-page-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <SectionTitle className="gx-title-gradient" sub="PARENT NOTIFICATIONS · EDITABLE WITH VARIABLES">
-            SMS TEMPLATES
+          <SectionTitle className="gx-title-gradient" sub="Parent notifications — editable with variables">
+            SMS templates
           </SectionTitle>
           <button
             onClick={save}
@@ -128,7 +128,7 @@ export default function SmsTemplatesPage() {
         <GlowCard variant="gradient" className="p-4">
           <div className="flex items-center gap-2 mb-2">
             <Languages size={13} className="text-emerald-400" />
-            <span className="text-[10px] uppercase tracking-widest text-foreground/40">Language presets — fill all three templates at once</span>
+            <span className="text-[10px] text-foreground/40">Language presets — fill all three templates at once</span>
           </div>
           <div className="flex flex-wrap gap-2">
             {LANGUAGE_PRESETS.map((p) => (
@@ -153,7 +153,7 @@ export default function SmsTemplatesPage() {
         <GlowCard variant="gradient" className="p-4">
           <div className="flex items-center gap-2 mb-2">
             <Variable size={13} className="text-cyan-400" />
-            <span className="text-[10px] uppercase tracking-widest text-foreground/40">Variables — click to copy</span>
+            <span className="text-[10px] text-foreground/40">Variables — click to copy</span>
           </div>
           <div className="flex flex-wrap gap-2">
             {VARIABLES.map((v) => (
@@ -202,7 +202,7 @@ export default function SmsTemplatesPage() {
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <MessageSquare size={14} className={`st-${row.tone}`} />
-                    <span className="text-xs font-semibold uppercase tracking-widest text-foreground/60">{row.label}</span>
+                    <span className="text-xs font-semibold text-foreground/60">{row.label}</span>
                   </div>
                   <span className={`st-badge st-badge-${row.tone}`}>{row.hint ? "active" : "idle"}</span>
                 </div>

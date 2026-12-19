@@ -91,8 +91,8 @@ export default function AuditPage() {
       <MeshBackground />
       <div className="relative z-10 space-y-5 max-w-6xl mx-auto">
         <div className="gx-page-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <SectionTitle className="gx-title-gradient" sub="EVERY SENSITIVE ACTION · SEARCHABLE FOREVER">
-            AUDIT TRAIL
+          <SectionTitle className="gx-title-gradient" sub="Every sensitive action — searchable forever">
+            Audit trail
           </SectionTitle>
           <div className="flex items-center gap-2">
             <span className="st-badge st-badge-green"><ShieldCheck size={11} /> {filtered.length} entries</span>

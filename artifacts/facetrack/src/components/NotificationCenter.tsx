@@ -66,14 +66,14 @@ export function NotificationCenter() {
       <PopoverTrigger asChild>
         <button
           className="relative w-9 h-9 rounded-xl flex items-center justify-center transition-colors hover:bg-purple-500/10"
-          style={{ border: "1px solid rgba(155,91,255,0.18)", background: "hsl(var(--card))" }}
+          style={{ border: "1px solid rgba(139,146,160,0.18)", background: "hsl(var(--card))" }}
           aria-label={`Notifications${alertCount ? `, ${alertCount} unread alerts` : ""}`}
           onClick={() => load(true)}
         >
           <Bell size={15} className="text-purple-300" />
           {alertCount > 0 && (
             <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold flex items-center justify-center text-white"
-              style={{ background: counts.critical > 0 ? "rgb(239,68,68)" : "rgb(245,158,11)", boxShadow: "0 0 8px rgba(239,68,68,0.6)" }}>
+              style={{ background: counts.critical > 0 ? "rgb(232,82,79)" : "rgb(242,169,59)", boxShadow: "0 0 8px rgba(232,82,79,0.6)" }}>
               {alertCount > 9 ? "9+" : alertCount}
             </span>
           )}
@@ -87,7 +87,7 @@ export function NotificationCenter() {
         <div className="flex items-center justify-between px-4 py-3 border-b border-foreground/10">
           <div className="flex items-center gap-2">
             <Bell size={13} className="text-purple-400" />
-            <span className="text-xs font-semibold text-foreground/70 uppercase tracking-widest">System Events</span>
+            <span className="text-xs font-semibold text-foreground/70">System Events</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="gx-chip gx-chip-red">{counts.critical} critical</span>
@@ -95,10 +95,10 @@ export function NotificationCenter() {
           </div>
         </div>
         <div className="max-h-[380px] overflow-y-auto">
-          {!feed || feed.items.length === 0 ? (
+          {!feed || (feed.items?.length ?? 0) === 0 ? (
             <GlowEmpty icon={<Bell size={22} />} title="All clear" hint="No system events right now." />
           ) : (
-            feed.items.map((item) => {
+            (feed.items ?? []).map((item) => {
               const Icon = CATEGORY_ICON[item.category] ?? Info;
               return (
                 <button
@@ -115,8 +115,8 @@ export function NotificationCenter() {
                       <p className="text-xs font-medium text-foreground/80 truncate">{item.title}</p>
                     </div>
                     <p className="text-[11px] text-foreground/35 mt-0.5 line-clamp-2">{item.detail}</p>
-                    <p className="text-[9px] text-foreground/25 mt-1 uppercase tracking-wider">
-                      {formatDistanceToNow(new Date(item.at), { addSuffix: true })} · {item.category}
+                    <p className="text-[9px] text-foreground/25 mt-1 tracking-wider">
+                      {formatDistanceToNow(new Date(item.at), { addSuffix: true })} — {item.category}
                     </p>
                   </div>
                 </button>

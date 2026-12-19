@@ -46,7 +46,7 @@ function IdCard({ student, token, serial, expiresAt, classroom }: {
     <div className="gx-print-card relative rounded-xl p-3 flex gap-3 items-center"
       style={{ background: "linear-gradient(135deg,#ffffff,#f3effc)", width: 300, height: 170 }}>
       <div className="absolute inset-0 rounded-xl pointer-events-none"
-        style={{ border: "2px solid #7C3AED22" }} />
+        style={{ border: "2px solid #565D6922" }} />
       <div className="flex flex-col items-center gap-1">
         <div className="bg-white p-1.5 rounded-lg border border-purple-200">
           <QRCodeSVG value={token} size={92} level="M" includeMargin />
@@ -54,17 +54,17 @@ function IdCard({ student, token, serial, expiresAt, classroom }: {
         <p className="text-[7px] font-mono text-purple-900/60 max-w-[100px] truncate">{serial}</p>
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-[9px] font-black tracking-widest text-purple-800" style={{ fontFamily: "'Orbitron', monospace" }}>
+        <p className="text-[9px] font-black text-purple-800" style={{ fontFamily: "'Space Grotesk', monospace" }}>
           ATTEND<span className="text-purple-500">X</span>
         </p>
-        <p className="text-[7px] text-purple-900/50 uppercase tracking-wider mb-2">QR attendance badge</p>
+        <p className="text-[7px] text-purple-900/50 tracking-wider mb-2">QR attendance badge</p>
         <p className="text-[13px] font-bold text-gray-900 leading-tight truncate">{student.name}</p>
         <p className="text-[10px] font-mono text-gray-500">{student.studentId}</p>
         <p className="text-[9px] text-gray-500 mt-0.5">{classroom}</p>
         <p className="text-[8px] text-gray-400 mt-1.5">
           {expiresAt ? `Valid until ${format(new Date(expiresAt), "MMM d, yyyy")}` : "Valid until revoked"}
         </p>
-        <p className="text-[7px] text-gray-400">Scan at the door terminal · Do not duplicate</p>
+        <p className="text-[7px] text-gray-400">Scan at the door terminal — Do not duplicate</p>
       </div>
     </div>
   );
@@ -271,8 +271,8 @@ export default function QrManagerPage() {
       <MeshBackground />
       <div className="relative z-10 space-y-5 max-w-7xl mx-auto">
         <div className="gx-page-header">
-          <SectionTitle className="gx-title-gradient" sub="ISSUE · ROTATE · REVOKE · PRINT — THE FULL BADGE FLEET">
-            QR BADGE MANAGER
+          <SectionTitle className="gx-title-gradient" sub="Issue — rotate — revoke — print — the full badge fleet">
+            QR badge manager
           </SectionTitle>
         </div>
 
@@ -299,7 +299,7 @@ export default function QrManagerPage() {
               <GlowCard key={i} variant="gradient" className="gx-stat p-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-[9px] uppercase tracking-widest text-foreground/35">{s.label}</p>
+                    <p className="text-[9px] text-foreground/35">{s.label}</p>
                     <p className="counter-num text-2xl mt-1 gx-gradient-text">{s.value}</p>
                   </div>
                   <s.icon size={16} className={`st-${s.tone}`} />
@@ -385,7 +385,7 @@ export default function QrManagerPage() {
                           </div>
                           <div className="min-w-0 flex-1">
                             <p className="text-sm text-foreground/80 truncate">{s.name}</p>
-                            <p className="text-[10px] text-foreground/30 font-mono">{s.studentId} · {s.classroomName ?? "no classroom"}</p>
+                            <p className="text-[10px] text-foreground/30 font-mono">{s.studentId} — {s.classroomName ?? "no classroom"}</p>
                           </div>
                           {active ? (
                             <span className="flex items-center gap-2">
@@ -405,7 +405,7 @@ export default function QrManagerPage() {
 
             <div className="lg:col-span-4 space-y-3">
               <GlowCard accent variant="gradient" className="p-4">
-                <p className="text-[10px] uppercase tracking-widest text-foreground/35 mb-3">Issue actions</p>
+                <p className="text-[10px] text-foreground/35 mb-3">Issue actions</p>
                 <div className="space-y-2">
                   <button
                     disabled={!selected.size || busy}
@@ -429,7 +429,7 @@ export default function QrManagerPage() {
               </GlowCard>
 
               <GlowCard variant="gradient" className="p-4">
-                <p className="text-[10px] uppercase tracking-widest text-foreground/35 mb-3">Badge inventory</p>
+                <p className="text-[10px] text-foreground/35 mb-3">Badge inventory</p>
                 {issuesLoading ? (
                   <FeedSkeletonRow rows={4} />
                 ) : issuesError ? (
@@ -447,7 +447,7 @@ export default function QrManagerPage() {
                         <StatusDot tone={issue.state === "active" ? "green" : issue.state === "expired" ? "amber" : "red"} />
                         <div className="min-w-0 flex-1">
                           <p className="text-xs text-foreground/75 truncate">{issue.studentName ?? "?"}</p>
-                          <p className="text-[9px] text-foreground/30 font-mono">{issue.serial} · v{issue.version} · {issue.scans} scans</p>
+                          <p className="text-[9px] text-foreground/30 font-mono">{issue.serial} — v{issue.version} — {issue.scans} scans</p>
                         </div>
                         <div className="flex items-center gap-1">
                           <button
@@ -545,7 +545,7 @@ export default function QrManagerPage() {
               <span className="text-sm text-foreground/70 flex items-center gap-2">
                 <ShieldCheck size={14} className="text-emerald-400" /> Every tap & every anomaly
               </span>
-              <span className="text-[10px] text-foreground/30">valid · duplicate · expired · revoked · forged · stale-version</span>
+              <span className="text-[10px] text-foreground/30">valid — duplicate — expired — revoked — forged — stale-version</span>
             </div>
             {logsLoading ? (
               <TableSkeleton rows={6} cols={5} />

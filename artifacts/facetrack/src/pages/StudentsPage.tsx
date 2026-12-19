@@ -390,7 +390,7 @@ function StudentDetailDrawer({
         className="fixed right-0 top-0 bottom-0 z-50 w-full sm:w-[520px] overflow-y-auto"
         style={{
           background: "hsl(var(--card))",
-          borderLeft: "1px solid rgba(155,91,255,0.2)",
+          borderLeft: "1px solid rgba(139,146,160,0.2)",
           boxShadow: "-20px 0 60px rgba(90,30,180,0.25)",
         }}
       >
@@ -399,13 +399,13 @@ function StudentDetailDrawer({
           <div className="flex items-center gap-3 min-w-0">
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center text-base font-bold shrink-0"
-              style={{ background: "linear-gradient(135deg,#7C3AED55,#9B5BFF33)", border: "1px solid rgba(155,91,255,0.25)" }}
+              style={{ background: "linear-gradient(135deg,#565D6955,#8B92A033)", border: "1px solid rgba(139,146,160,0.25)" }}
             >
               {student.name.charAt(0)}
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground/85 truncate">{student.name}</p>
-              <p className="text-[10px] text-foreground/35 font-mono">{student.studentId} · {student.classroomName ?? "no classroom"}</p>
+              <p className="text-[10px] text-foreground/35 font-mono">{student.studentId} — {student.classroomName ?? "no classroom"}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 rounded-lg text-foreground/40 hover:text-foreground/80 hover:bg-purple-500/10">
@@ -427,28 +427,28 @@ function StudentDetailDrawer({
                 <GlowCard variant="gradient" className="gx-stat p-3 text-center">
                   <Flame size={14} className="mx-auto text-amber-400" />
                   <p className="counter-num text-xl mt-1 gx-gradient-text">{summary.streaks.current}</p>
-                  <p className="text-[8px] uppercase tracking-widest text-foreground/30">streak</p>
+                  <p className="text-[8px] text-foreground/30">streak</p>
                 </GlowCard>
                 <GlowCard variant="gradient" className="gx-stat p-3 text-center">
                   <TrendingUp size={14} className="mx-auto text-emerald-400" />
                   <p className="counter-num text-xl mt-1 gx-gradient-text">{summary.streaks.longest}</p>
-                  <p className="text-[8px] uppercase tracking-widest text-foreground/30">best</p>
+                  <p className="text-[8px] text-foreground/30">best</p>
                 </GlowCard>
                 <GlowCard variant="gradient" className="gx-stat p-3 text-center">
                   <CheckCircle2 size={14} className="mx-auto text-emerald-400" />
                   <p className="counter-num text-xl mt-1 gx-gradient-text">{summary.stats.present}</p>
-                  <p className="text-[8px] uppercase tracking-widest text-foreground/30">present</p>
+                  <p className="text-[8px] text-foreground/30">present</p>
                 </GlowCard>
                 <GlowCard variant="gradient" className="gx-stat p-3 text-center">
                   <span className="counter-num text-xl gx-gradient-text block mt-4">{summary.stats.rate != null ? `${Math.round(summary.stats.rate * 100)}%` : "—"}</span>
-                  <p className="text-[8px] uppercase tracking-widest text-foreground/30">rate</p>
+                  <p className="text-[8px] text-foreground/30">rate</p>
                 </GlowCard>
               </div>
 
               {/* streak motivator */}
               {summary.streaks.current >= 3 && (
                 <div className="rounded-xl px-4 py-3 flex items-center gap-3"
-                  style={{ background: "rgba(245,158,11,0.07)", border: "1px solid rgba(245,158,11,0.2)" }}>
+                  style={{ background: "rgba(242,169,59,0.07)", border: "1px solid rgba(242,169,59,0.2)" }}>
                   <Flame size={16} className="text-amber-400" />
                   <p className="text-xs text-amber-300/90">
                     <strong>{summary.streaks.current}-day streak!</strong> Consistent attendance builds strong habits — keep celebrating it.
@@ -458,7 +458,7 @@ function StudentDetailDrawer({
 
               {/* ── Calendar heatmap ── */}
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-foreground/35 mb-2">ATTENDANCE HEATMAP · LAST 90 DAYS</p>
+                <p className="text-[10px] text-foreground/35 mb-2">Attendance heatmap — last 90 days</p>
                 <GlowCard variant="gradient" className="p-4">
                   <CalendarHeatmap days={summary.heatmap} weeks={13} />
                 </GlowCard>
@@ -466,21 +466,21 @@ function StudentDetailDrawer({
 
               {/* ── Confidence trend ── */}
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-foreground/35 mb-2">FACE MATCH CONFIDENCE TREND</p>
+                <p className="text-[10px] text-foreground/35 mb-2">Face match confidence trend</p>
                 <GlowCard className="p-4">
                   {trend.length === 0 ? (
                     <p className="text-xs text-foreground/30 italic py-3">No camera matches recorded yet.</p>
                   ) : (
                     <div className="flex items-center gap-3">
                       <svg viewBox="0 0 100 40" className="flex-1 h-16" preserveAspectRatio="none">
-                        <polyline points={sparkPoints} fill="none" stroke="rgb(155,91,255)" strokeWidth="1.5" strokeLinejoin="round" />
+                        <polyline points={sparkPoints} fill="none" stroke="rgb(139,146,160)" strokeWidth="1.5" strokeLinejoin="round" />
                         {trend.map((t, i) => (
                           <circle
                             key={i}
                             cx={(i / Math.max(1, trend.length - 1)) * 100}
                             cy={34 - t.confidence * 30}
                             r="1.4"
-                            fill={t.confidence >= 0.72 ? "rgb(34,197,94)" : "rgb(245,158,11)"}
+                            fill={t.confidence >= 0.72 ? "rgb(34,197,94)" : "rgb(242,169,59)"}
                           />
                         ))}
                       </svg>
@@ -497,7 +497,7 @@ function StudentDetailDrawer({
 
               {/* ── Identity methods ── */}
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-foreground/35 mb-2">IDENTITY METHODS</p>
+                <p className="text-[10px] text-foreground/35 mb-2">Identity methods</p>
                 <GlowCard className="p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 text-xs text-foreground/60">
@@ -513,14 +513,14 @@ function StudentDetailDrawer({
                     </span>
                     {summary.qr.active ? (
                       <span className="flex items-center gap-2">
-                        <span className="text-[9px] font-mono text-foreground/30">{summary.qr.serial} · {summary.qr.scans} scans</span>
+                        <span className="text-[9px] font-mono text-foreground/30">{summary.qr.serial} — {summary.qr.scans} scans</span>
                         <StatusBadge value="valid" label="active" tone="green" />
                       </span>
                     ) : <StatusBadge value="no-identity" label="no badge" tone="red" />}
                   </div>
                   {!summary.student.hasFaceEncoding && !summary.qr.active && (
                     <div className="rounded-lg px-3 py-2 text-[11px] text-red-300 flex items-center gap-2"
-                      style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)" }}>
+                      style={{ background: "rgba(232,82,79,0.08)", border: "1px solid rgba(232,82,79,0.2)" }}>
                       <StatusDot tone="red" pulse /> No identity method set up — this student can't check in automatically.
                     </div>
                   )}
@@ -558,7 +558,7 @@ function StudentDetailDrawer({
 
               {/* ── Parent contact + SMS history ── */}
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-foreground/35 mb-2">PARENT CONTACT & SMS HISTORY</p>
+                <p className="text-[10px] text-foreground/35 mb-2">Parent contact & SMS history</p>
                 <GlowCard className="p-4">
                   <div className="flex items-center gap-2 mb-3 pb-3 border-b border-foreground/10">
                     <MessageSquare size={13} className="text-cyan-400" />
@@ -572,7 +572,7 @@ function StudentDetailDrawer({
                         <div key={s.id} className="rounded-lg p-2.5 bg-foreground/5 border border-foreground/10">
                           <div className="flex items-center justify-between mb-1">
                             <StatusBadge value={s.status} tone={s.status === "sent" ? "green" : "red"} />
-                            <span className="text-[9px] text-foreground/25">{format(new Date(s.sentAt), "MMM d · HH:mm")}</span>
+                            <span className="text-[9px] text-foreground/25">{format(new Date(s.sentAt), "MMM d — HH:mm")}</span>
                           </div>
                           <p className="text-[11px] text-foreground/55">{s.message}</p>
                         </div>
@@ -754,7 +754,7 @@ function BulkEnrollWizard({ classrooms, onClose, onDone }: {
               <div className="rounded-lg bg-muted border border-foreground/10 p-3 text-xs">
                 <p className="text-foreground/60 mb-2">
                   <Users size={12} className="inline mr-1 text-purple-400" />
-                  {parsedRows.length} students parsed · <span className="text-cyan-300">{matched.filter((m) => m.photo).length} photos matched</span>
+                  {parsedRows.length} students parsed — <span className="text-cyan-300">{matched.filter((m) => m.photo).length} photos matched</span>
                 </p>
                 <div className="max-h-24 overflow-y-auto space-y-0.5">
                   {matched.slice(0, 12).map((m, i) => (
@@ -783,10 +783,10 @@ function BulkEnrollWizard({ classrooms, onClose, onDone }: {
             <div className="w-64 mx-auto h-1.5 rounded-full bg-muted overflow-hidden">
               <div
                 className="h-full rounded-full transition-all"
-                style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%`, background: "linear-gradient(90deg,#7C3AED,#9B5BFF)" }}
+                style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%`, background: "linear-gradient(90deg,#565D69,#8B92A0)" }}
               />
             </div>
-            <p className="text-xs text-foreground/40 font-mono">{progress.done}/{progress.total} processed · {progress.faces} faces found</p>
+            <p className="text-xs text-foreground/40 font-mono">{progress.done}/{progress.total} processed — {progress.faces} faces found</p>
           </div>
         )}
 
@@ -797,15 +797,15 @@ function BulkEnrollWizard({ classrooms, onClose, onDone }: {
             <div className="grid grid-cols-3 gap-3 max-w-sm mx-auto">
               <GlowCard className="p-3">
                 <p className="counter-num text-xl text-emerald-400">{result.created.length}</p>
-                <p className="text-[9px] uppercase tracking-widest text-foreground/30">created</p>
+                <p className="text-[9px] text-foreground/30">created</p>
               </GlowCard>
               <GlowCard className="p-3">
                 <p className="counter-num text-xl text-cyan-400">{result.updated.length}</p>
-                <p className="text-[9px] uppercase tracking-widest text-foreground/30">updated</p>
+                <p className="text-[9px] text-foreground/30">updated</p>
               </GlowCard>
               <GlowCard className="p-3">
                 <p className="counter-num text-xl text-purple-400">{result.qrIssued}</p>
-                <p className="text-[9px] uppercase tracking-widest text-foreground/30">QR issued</p>
+                <p className="text-[9px] text-foreground/30">QR issued</p>
               </GlowCard>
             </div>
             {result.failed.length > 0 && (
@@ -886,8 +886,8 @@ export default function StudentsPage() {
       <MeshBackground />
       <div className="relative z-10 space-y-5">
         <div className="gx-page-header">
-          <SectionTitle className="gx-title-gradient" sub="IDENTITIES, HEATMAPS, STREAKS & BADGES">
-            STUDENT DATABASE
+          <SectionTitle className="gx-title-gradient" sub="Identities, heatmaps, streaks & badges">
+            Student database
           </SectionTitle>
         </div>
 
@@ -901,7 +901,7 @@ export default function StudentsPage() {
           ].map((s, i) => (
             <GlowCard key={i} variant="gradient" className="gx-stat p-3.5 flex items-center justify-between">
               <div>
-                <p className="text-[9px] uppercase tracking-widest text-foreground/35">{s.label}</p>
+                <p className="text-[9px] text-foreground/35">{s.label}</p>
                 <p className="counter-num text-xl mt-1 gx-gradient-text">{s.value}</p>
               </div>
               <s.icon size={16} className={`st-${s.tone}`} />
@@ -1040,14 +1040,14 @@ export default function StudentsPage() {
                               ) : (
                                 <>
                                   {s.hasFaceEncoding ? (
-                                    <span className="st-badge st-badge-purple"><Scan className="w-2.5 h-2.5" /> AI ENROLLED</span>
+                                    <span className="st-badge st-badge-purple"><Scan className="w-2.5 h-2.5" />AI enrolled</span>
                                   ) : (
-                                    <span className="st-badge st-badge-amber"><UserCircle className="w-2.5 h-2.5" /> NO FACE</span>
+                                    <span className="st-badge st-badge-amber"><UserCircle className="w-2.5 h-2.5" />No face</span>
                                   )}
                                   {hasQr ? (
                                     <span className="st-badge st-badge-cyan"><QrCode className="w-2.5 h-2.5" /> QR</span>
                                   ) : (
-                                    <span className="st-badge st-badge-slate"><QrCode className="w-2.5 h-2.5" /> NO QR</span>
+                                    <span className="st-badge st-badge-slate"><QrCode className="w-2.5 h-2.5" />No QR</span>
                                   )}
                                 </>
                               )}

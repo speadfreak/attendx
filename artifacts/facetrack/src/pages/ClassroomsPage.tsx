@@ -150,7 +150,7 @@ function SeatingEditor({ classroom, onClose }: { classroom: Classroom; onClose: 
               <select value={cols} onChange={(e) => setCols(Number(e.target.value))} className="bg-muted border border-purple-500/15 rounded px-2 py-1 text-foreground/70">
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n} cols</option>)}
               </select>
-              <span className="ml-auto text-foreground/30">{seats.length} seats · {seats.filter((s) => s.studentId).length} assigned</span>
+              <span className="ml-auto text-foreground/30">{seats.length} seats — {seats.filter((s) => s.studentId).length} assigned</span>
             </div>
 
             {/* grid */}
@@ -239,7 +239,7 @@ function SeatingEditor({ classroom, onClose }: { classroom: Classroom; onClose: 
 
             {/* unassigned students */}
             <div className="rounded-xl border border-foreground/10 p-3 bg-muted">
-              <p className="text-[10px] uppercase tracking-widest text-foreground/35 mb-2">Unassigned students — drag onto a seat</p>
+              <p className="text-[10px] text-foreground/35 mb-2">Unassigned students — drag onto a seat</p>
               <div className="flex flex-wrap gap-1.5">
                 {unassigned.length === 0 ? (
                   <span className="text-[11px] text-foreground/25 italic">Everyone has a seat.</span>
@@ -338,8 +338,8 @@ export default function ClassroomsPage() {
       <MeshBackground />
       <div className="relative z-10 space-y-5 max-w-6xl mx-auto">
         <div className="gx-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <SectionTitle className="gx-title-gradient" sub="ZONES, HOMEROOM TEACHERS & SEATING MAPS">
-            CLASSROOMS
+          <SectionTitle className="gx-title-gradient" sub="Zones, homeroom teachers & seating maps">
+            Classrooms
           </SectionTitle>
           <button
             onClick={openAdd}

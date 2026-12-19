@@ -100,13 +100,13 @@ async function exportPdf(summary: ReportSummary, classroomName: string) {
   doc.setFontSize(40);
   doc.text("ATTEND", 60, 190);
   const w1 = doc.getTextWidth("ATTEND");
-  doc.setTextColor(155, 91, 255);
+  doc.setTextColor(139, 146, 160);
   doc.text("X", 60 + w1, 190);
 
   doc.setFontSize(12);
   doc.setTextColor(140, 120, 180);
   doc.setFont("helvetica", "normal");
-  doc.text("COMMAND CENTER · ATTENDANCE INTELLIGENCE REPORT", 60, 218);
+  doc.text("COMMAND CENTER — ATTENDANCE INTELLIGENCE REPORT", 60, 218);
 
   doc.setFontSize(22);
   doc.setTextColor(255, 255, 255);
@@ -115,7 +115,7 @@ async function exportPdf(summary: ReportSummary, classroomName: string) {
   doc.setTextColor(160, 150, 190);
   doc.text(`${format(new Date(summary.from), "MMM d, yyyy")}  —  ${format(new Date(summary.to), "MMM d, yyyy")}`, 60, 292);
   doc.text(`Generated ${format(new Date(summary.generatedAt), "MMM d, yyyy HH:mm")}`, 60, 310);
-  doc.text(`Prepared by AttendX · Addis Ababa`, 60, 340);
+  doc.text(`Prepared by AttendX — Addis Ababa`, 60, 340);
 
   // ── Chart snapshots (current page charts) ──
   doc.addPage();
@@ -274,8 +274,8 @@ export default function ReportsPage() {
       <MeshBackground />
       <div className="relative z-10 space-y-5 max-w-7xl mx-auto">
         <div className="gx-page-header flex flex-col sm:flex-row justify-between gap-4 items-start sm:items-center">
-          <SectionTitle className="gx-title-gradient" sub="CONFIDENCE HEATMAPS, STREAKS & BRANDED EXPORTS">
-            REPORTS & ANALYTICS
+          <SectionTitle className="gx-title-gradient" sub="Confidence heatmaps, streaks & branded exports">
+            Reports & analytics
           </SectionTitle>
           <div className="flex gap-2">
             <button
@@ -377,7 +377,7 @@ export default function ReportsPage() {
               ].map((s) => (
                 <div key={s.label} className="p-4 text-center border-r border-foreground/10 last:border-0">
                   <p className={`text-2xl font-bold counter-num ${s.cls}`}>{s.value}</p>
-                  <p className="text-[10px] text-foreground/30 uppercase font-medium mt-1 tracking-widest">{s.label}</p>
+                  <p className="text-[10px] text-foreground/30 font-medium mt-1">{s.label}</p>
                 </div>
               ))}
             </div>
@@ -399,7 +399,7 @@ export default function ReportsPage() {
               ) : (
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-card/95 backdrop-blur">
-                    <tr className="gx-table-head text-left text-[10px] uppercase tracking-widest text-foreground/35">
+                    <tr className="gx-table-head text-left text-[10px] text-foreground/35">
                       <th className="px-4 py-3">Student</th>
                       <th className="px-4 py-3">Classroom</th>
                       <th className="px-4 py-3">Status</th>
@@ -429,8 +429,8 @@ export default function ReportsPage() {
           <GlowCard variant="gradient" className="p-5">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-sm font-semibold uppercase tracking-widest gx-gradient-text">ATTENDANCE CONFIDENCE HEATMAP</h3>
-                <p className="text-[10px] text-foreground/30 mt-1">Per-student drill-down · green = clean matches, amber = low-confidence zone</p>
+                <h3 className="text-sm font-semibold gx-gradient-text">Attendance confidence heatmap</h3>
+                <p className="text-[10px] text-foreground/30 mt-1">Per-student drill-down — green = clean matches, amber = low-confidence zone</p>
               </div>
             </div>
             {heatmapLoading ? (
@@ -447,7 +447,7 @@ export default function ReportsPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="text-left text-[9px] uppercase tracking-widest text-foreground/30 border-b border-foreground/10">
+                    <tr className="text-left text-[9px] text-foreground/30 border-b border-foreground/10">
                       <th className="px-3 py-2">Student</th>
                       <th className="px-3 py-2">Daily strip</th>
                       <th className="px-3 py-2 text-center">Present</th>
@@ -497,7 +497,7 @@ export default function ReportsPage() {
           ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <GlowCard variant="gradient" className="p-5 lg:col-span-2">
-              <h3 className="text-sm font-semibold uppercase tracking-widest gx-gradient-text mb-4">7-DAY TREND</h3>
+              <h3 className="text-sm font-semibold gx-gradient-text mb-4">7-day trend</h3>
               {summaryLoading || !summary ? (
                 <ChartSkeleton />
               ) : (
@@ -506,12 +506,12 @@ export default function ReportsPage() {
                     <AreaChart data={summary.daily.map((d) => ({ ...d, day: format(new Date(d.day), "MMM d") }))}>
                       <defs>
                         <linearGradient id="igPresent" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                          <stop offset="5%" stopColor="#4ADE80" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#4ADE80" stopOpacity={0} />
                         </linearGradient>
                         <linearGradient id="igLate" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
+                          <stop offset="5%" stopColor="#F2A93B" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#F2A93B" stopOpacity={0} />
                         </linearGradient>
                       </defs>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
@@ -519,8 +519,8 @@ export default function ReportsPage() {
                       <YAxis stroke="hsl(var(--border))" tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }} />
                       <Tooltip contentStyle={{ backgroundColor: "hsl(var(--popover))", borderColor: "hsl(var(--popover-border))", borderRadius: 10 }} itemStyle={{ color: "hsl(var(--popover-foreground))", fontSize: 11 }} />
                       <Legend wrapperStyle={{ fontSize: 11, color: "hsl(var(--muted-foreground))" }} />
-                      <Area type="monotone" dataKey="present" stroke="#10b981" strokeWidth={2} fill="url(#igPresent)" />
-                      <Area type="monotone" dataKey="late" stroke="#f59e0b" strokeWidth={2} fill="url(#igLate)" />
+                      <Area type="monotone" dataKey="present" stroke="#4ADE80" strokeWidth={2} fill="url(#igPresent)" />
+                      <Area type="monotone" dataKey="late" stroke="#F2A93B" strokeWidth={2} fill="url(#igLate)" />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -529,7 +529,7 @@ export default function ReportsPage() {
 
             {/* method mix + classroom table */}
             <GlowCard variant="gradient" className="p-5">
-              <h3 className="text-sm font-semibold uppercase tracking-widest gx-gradient-text mb-4">CHECK-IN METHOD MIX</h3>
+              <h3 className="text-sm font-semibold gx-gradient-text mb-4">Check-in method mix</h3>
               {summaryLoading || !summary ? (
                 <GlowSkeleton className="h-40" />
               ) : (
@@ -541,15 +541,15 @@ export default function ReportsPage() {
                       <div key={method}>
                         <div className="flex items-center justify-between text-xs mb-1">
                           <StatusBadge value={method} />
-                          <span className="text-foreground/40 font-mono">{count} · {pct}%</span>
+                          <span className="text-foreground/40 font-mono">{count} — {pct}%</span>
                         </div>
                         <div className="h-1.5 rounded-full bg-foreground/5 overflow-hidden">
                           <div
                             className="h-full rounded-full"
                             style={{
                               width: `${pct}%`,
-                              background: method === "face" ? "rgb(155,91,255)" : method === "qr" ? "rgb(34,211,238)" : "rgb(148,163,184)",
-                              boxShadow: "0 0 8px rgba(155,91,255,0.4)",
+                              background: method === "face" ? "rgb(139,146,160)" : method === "qr" ? "rgb(139,146,160)" : "rgb(148,163,184)",
+                              boxShadow: "0 0 8px rgba(139,146,160,0.4)",
                             }}
                           />
                         </div>
@@ -565,7 +565,7 @@ export default function ReportsPage() {
             </GlowCard>
 
             <GlowCard variant="gradient" className="p-5">
-              <h3 className="text-sm font-semibold uppercase tracking-widest gx-gradient-text mb-4">CLASSROOM LEADERBOARD</h3>
+              <h3 className="text-sm font-semibold gx-gradient-text mb-4">Classroom leaderboard</h3>
               {summaryLoading || !summary ? (
                 <GlowSkeleton className="h-40" />
               ) : !summary.classrooms.length ? (
@@ -580,7 +580,7 @@ export default function ReportsPage() {
                           className="h-full rounded-full"
                           style={{
                             width: `${Math.round(c.rate * 100)}%`,
-                            background: c.rate >= 0.8 ? "rgb(34,197,94)" : c.rate >= 0.6 ? "rgb(245,158,11)" : "rgb(239,68,68)",
+                            background: c.rate >= 0.8 ? "rgb(34,197,94)" : c.rate >= 0.6 ? "rgb(242,169,59)" : "rgb(232,82,79)",
                           }}
                         />
                       </div>

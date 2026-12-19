@@ -10,10 +10,10 @@ import { api, type RiskLevel, type StudentRisk } from "@/lib/api";
  */
 
 const LEVEL_STYLE: Record<RiskLevel, { dot: string; text: string; bar: string; label: string }> = {
-  critical: { dot: "#ef4444", text: "text-red-400", bar: "linear-gradient(90deg,#ef4444,#f87171)", label: "CRITICAL" },
+  critical: { dot: "#E8524F", text: "text-red-400", bar: "linear-gradient(90deg,#E8524F,#E8524F)", label: "CRITICAL" },
   elevated: { dot: "#f97316", text: "text-orange-400", bar: "linear-gradient(90deg,#f97316,#fb923c)", label: "ELEVATED" },
   watch: { dot: "#eab308", text: "text-amber-300", bar: "linear-gradient(90deg,#eab308,#facc15)", label: "WATCH" },
-  low: { dot: "#10b981", text: "text-emerald-400", bar: "linear-gradient(90deg,#10b981,#34d399)", label: "LOW" },
+  low: { dot: "#4ADE80", text: "text-emerald-400", bar: "linear-gradient(90deg,#4ADE80,#4ADE80)", label: "LOW" },
 };
 
 function RiskRow({ risk }: { risk: StudentRisk }) {
@@ -27,13 +27,13 @@ function RiskRow({ risk }: { risk: StudentRisk }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-foreground/85" title={risk.name}>{risk.name}</p>
-          <p className="truncate text-[10px] font-mono text-foreground/35" title={`${risk.studentCode} · ${risk.classroomName ?? "no classroom"}`}>
-            {risk.studentCode}{risk.classroomName ? ` · ${risk.classroomName}` : ""}
+          <p className="truncate text-[10px] font-mono text-foreground/35" title={`${risk.studentCode} — ${risk.classroomName ?? "no classroom"}`}>
+            {risk.studentCode}{risk.classroomName ? ` — ${risk.classroomName}` : ""}
           </p>
         </div>
         <div className="text-right shrink-0">
           <p className={`text-sm font-bold ${style.text}`}>{risk.score}</p>
-          <p className="text-[9px] uppercase tracking-widest text-foreground/30">{style.label}</p>
+          <p className="text-[9px] text-foreground/30">{style.label}</p>
         </div>
       </div>
       <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-foreground/5">
@@ -65,7 +65,7 @@ export function RiskRadarCard() {
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex items-center gap-2 min-w-0">
           <Radar size={14} className="text-purple-400 shrink-0" />
-          <h3 className="text-sm font-semibold uppercase tracking-widest gx-gradient-text">ABSENCE RISK RADAR</h3>
+          <h3 className="text-sm font-semibold gx-gradient-text">Absence risk radar</h3>
           <span className="text-[10px] text-foreground/30 font-mono hidden sm:inline">· {data?.windowDays ?? 21}d window</span>
         </div>
         {counts && (

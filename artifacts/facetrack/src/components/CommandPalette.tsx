@@ -140,7 +140,7 @@ export function CommandPalette() {
     const list: Array<{ id: string; label: string; icon: ElementType; keywords?: string; run: () => void }> = [];
     const pages = [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/attendance", label: "Active Scan · Face Attendance", icon: ScanFace },
+      { href: "/attendance", label: "Active Scan — Face Attendance", icon: ScanFace },
       { href: "/qr-terminal", label: "QR Door Terminal", icon: DoorOpen },
       { href: "/qr-manager", label: "QR Badge Manager", icon: QrCode },
       { href: "/students", label: "Student Database", icon: Users },
@@ -148,14 +148,14 @@ export function CommandPalette() {
       { href: "/reports", label: "Reports & Analytics", icon: FileText },
       { href: "/sms-logs", label: "SMS Logs", icon: MessageSquare },
       { href: "/review-queue", label: "Review Queue", icon: ShieldAlert },
-      { href: "/fraud", label: "Fraud Radar · Proxy Signals", icon: ShieldAlert },
+      { href: "/fraud", label: "Fraud Radar — Proxy Signals", icon: ShieldAlert },
     ];
     if (!isTeacher) {
       pages.push(
         { href: "/admins", label: "Admins & Roles", icon: UserCog },
-        { href: "/operations", label: "Operations · Pi Control", icon: ServerCog },
+        { href: "/operations", label: "Operations — Pi Control", icon: ServerCog },
         { href: "/gates", label: "Gates & Geofence", icon: MapPin },
-        { href: "/arduino", label: "Arduino Lab · Gate Controller", icon: Usb },
+        { href: "/arduino", label: "Arduino Lab — Gate Controller", icon: Usb },
         { href: "/audit", label: "Audit Trail", icon: ScrollText },
         { href: "/sms-templates", label: "SMS Templates", icon: MessageSquare },
       );

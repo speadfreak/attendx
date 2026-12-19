@@ -39,8 +39,8 @@ const HINTS = [
 
 const BOOT_LINES: TermLine[] = [
   { text: "  ╔══════════════════════════════════════════════════════════╗", tone: "acc" },
-  { text: "  ║   A T T E N D X   ·   O P S   T E R M I N A L   v2.0     ║", tone: "acc" },
-  { text: "  ║   Parent-alert pipeline · Gateways · Recovery · Reach    ║", tone: "acc" },
+  { text: "  ║   A T T E N D X   —   O P S   T E R M I N A L   v2.0     ║", tone: "acc" },
+  { text: "  ║   Parent-alert pipeline — Gateways — Recovery — Reach    ║", tone: "acc" },
   { text: "  ╚══════════════════════════════════════════════════════════╝", tone: "acc" },
   { text: "  booting … gateway registry online", tone: "dim" },
   { text: "  audit logger attached — every command is recorded", tone: "dim" },
@@ -165,7 +165,7 @@ export function OpsTerminal({ compact = false }: { compact?: boolean }) {
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-[0.35]"
-        style={{ background: "repeating-linear-gradient(0deg, rgba(139,92,246,0.05) 0px, rgba(139,92,246,0.05) 1px, transparent 1px, transparent 3px)" }}
+        style={{ background: "repeating-linear-gradient(0deg, rgba(139,146,160,0.05) 0px, rgba(139,146,160,0.05) 1px, transparent 1px, transparent 3px)" }}
       />
       <div className="relative mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
@@ -174,7 +174,7 @@ export function OpsTerminal({ compact = false }: { compact?: boolean }) {
           </span>
           <div>
             <p className="font-mono text-sm font-semibold tracking-wide text-foreground">attendx@ops:~</p>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-violet-200/45">operator shell · audit-logged</p>
+            <p className="text-[10px] text-violet-200/45">operator shell — audit-logged</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -198,10 +198,10 @@ export function OpsTerminal({ compact = false }: { compact?: boolean }) {
         role="log"
         aria-label="Terminal output"
         onClick={() => inputRef.current?.focus()}
-        className={`relative cursor-text overflow-y-auto rounded-xl border border-violet-200/[0.12] bg-[#0b0614]/90 p-3.5 font-mono text-[12.5px] leading-relaxed shadow-[inset_0_0_40px_rgba(139,92,246,0.06)] ${compact ? "h-[300px]" : "h-[420px]"}`}
+        className={`relative cursor-text overflow-y-auto rounded-xl border border-violet-200/[0.12] bg-[#0b0614]/90 p-3.5 font-mono text-[12.5px] leading-relaxed shadow-[inset_0_0_40px_rgba(139,146,160,0.06)] ${compact ? "h-[300px]" : "h-[420px]"}`}
       >
         {lines.map((l, i) => (
-          <pre key={i} className={`whitespace-pre-wrap break-words ${TONE_CLASS[l.tone]}`}>{l.text}</pre>
+          <pre key={i} className={`whitespace-pre-wrap break-words ${TONE_CLASS[l?.tone ?? "plain"] ?? ""}`}>{l?.text ?? ""}</pre>
         ))}
         {exec.isPending && <pre className="whitespace-pre-wrap text-violet-200/40">▌ executing…</pre>}
       </div>
@@ -238,7 +238,7 @@ export function OpsTerminal({ compact = false }: { compact?: boolean }) {
           </button>
         ))}
         <span className="inline-flex items-center gap-1 rounded-md px-1 py-0.5 font-mono text-[10px] text-violet-200/35">
-          ↑/↓ history · Tab complete · Ctrl+L clear
+          ↑/↓ history — Tab complete — Ctrl+L clear
         </span>
       </div>
     </div>

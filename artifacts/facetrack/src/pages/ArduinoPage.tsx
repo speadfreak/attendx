@@ -141,11 +141,11 @@ const stamp = (d: Date): string =>
 function LedDot({ tone }: { tone: "idle" | "port" | "busy" | "on" | "flash" }) {
   const cls =
     tone === "on"
-      ? "bg-emerald-400 shadow-[0_0_10px_2px_rgba(52,211,153,0.65)] animate-pulse"
+      ? "bg-emerald-400 shadow-[0_0_10px_2px_rgba(74,222,128,0.65)] animate-pulse"
       : tone === "busy"
-        ? "bg-amber-400 shadow-[0_0_10px_2px_rgba(251,191,36,0.55)] animate-pulse"
+        ? "bg-amber-400 shadow-[0_0_10px_2px_rgba(242,169,59,0.55)] animate-pulse"
         : tone === "flash"
-          ? "bg-violet-400 shadow-[0_0_10px_2px_rgba(167,139,250,0.6)] animate-pulse"
+          ? "bg-violet-400 shadow-[0_0_10px_2px_rgba(139,146,160,0.6)] animate-pulse"
           : tone === "port"
             ? "bg-slate-400"
             : "bg-slate-700";
@@ -190,7 +190,7 @@ function PanelHead({
 function InfoRow({ label, value, mono = true }: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1">
-      <dt className="text-[11px] uppercase tracking-wider text-foreground/35">{label}</dt>
+      <dt className="text-[11px] tracking-wider text-foreground/35">{label}</dt>
       <dd className={cn("text-right text-xs text-foreground/80", mono && "font-mono")}>{value}</dd>
     </div>
   );
@@ -593,7 +593,7 @@ export default function ArduinoPage() {
       setBootReport({ ...boot, at: new Date() });
       const causeInfo = RESET_CAUSE_INFO[boot.cause];
       pushLog(
-        `boot diagnostic: ${boot.cause}${boot.mcusr !== null ? ` (MCUSR=0b${boot.mcusr.toString(2).padStart(4, "0")})` : ""}${boot.fw ? ` · fw ${boot.fw}` : ""}`,
+        `boot diagnostic: ${boot.cause}${boot.mcusr !== null ? ` (MCUSR=0b${boot.mcusr.toString(2).padStart(4, "0")})` : ""}${boot.fw ? ` — fw ${boot.fw}` : ""}`,
         boot.cause === "BORF" || boot.cause === "WDRF" ? "error" : boot.cause === "PORF" ? "ok" : "warn",
       );
       toast({
@@ -1259,7 +1259,7 @@ export default function ArduinoPage() {
         setHasPort(true);
         setBoard(null);
         setUsbInfo(null);
-        setDeviceLabel(`bridge · ${port.path} @ ${monitorBaud}`);
+        setDeviceLabel(`bridge — ${port.path} @ ${monitorBaud}`);
         setMonitorLines([]);
         setMonitorRunning(true);
         setFlashResult(null);
@@ -1537,9 +1537,9 @@ export default function ArduinoPage() {
         >
           <SectionTitle
             className="gx-title-gradient"
-            sub="WEB SERIAL IDE · ANDROID OTG (WEBUSB POLYFILL) · UNIVERSAL PICKER · REMOTE BRIDGE RELAY · STK500V1 FLASHER · SENSOR PIPELINE"
+            sub="WEB SERIAL IDE — ANDROID OTG (WEBUSB POLYFILL) — UNIVERSAL PICKER — REMOTE BRIDGE RELAY — STK500V1 FLASHER — SENSOR PIPELINE"
           >
-            ARDUINO GATE CONTROLLER LAB
+            Arduino gate controller lab
           </SectionTitle>
           <div className="flex items-center gap-2">
             <div
@@ -1547,7 +1547,7 @@ export default function ArduinoPage() {
               aria-label={`Connection status: ${connStateLabel}`}
             >
               <LedDot tone={ledTone} />
-              <span className="font-mono text-[11px] tracking-widest text-foreground/70">{connStateLabel}</span>
+              <span className="font-mono text-[11px] text-foreground/70">{connStateLabel}</span>
               {board && (
                 <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 font-mono text-[10px] text-emerald-300">
                   {board.chip}
@@ -1625,7 +1625,7 @@ export default function ArduinoPage() {
               <p className="mt-1 text-emerald-200/80">
                 On Android, tap Connect, then allow the USB permission popup — you may need to re-grant this each time
                 the cable is unplugged and replugged, this is normal Android USB host behavior, not a bug. The chooser
-                lists genuine Arduino CDC boards (VID 0x2341 · Uno R3 0x0043); the monitor, control terminal, boot
+                lists genuine Arduino CDC boards (VID 0x2341 — Uno R3 0x0043); the monitor, control terminal, boot
                 diagnostics and flashing all run through the same stream as on desktop.
               </p>
             </div>
@@ -1705,8 +1705,8 @@ export default function ArduinoPage() {
               <p className="font-semibold">{RESET_CAUSE_INFO[bootReport.cause].headline}</p>
               <p className="mt-1 opacity-85">{RESET_CAUSE_INFO[bootReport.cause].detail}</p>
               <p className="mt-2 font-mono text-[11px] opacity-70">
-                {bootReport.fw ? `fw: ${bootReport.fw} · ` : ""}
-                {bootReport.mcusr !== null ? `MCUSR: 0b${bootReport.mcusr.toString(2).padStart(4, "0")} · ` : ""}
+                {bootReport.fw ? `fw: ${bootReport.fw} — ` : ""}
+                {bootReport.mcusr !== null ? `MCUSR: 0b${bootReport.mcusr.toString(2).padStart(4, "0")} — ` : ""}
                 received {bootReport.at.toLocaleTimeString()}
               </p>
             </div>
@@ -1736,8 +1736,8 @@ export default function ArduinoPage() {
               <PanelHead
                 step="01"
                 icon={Cable}
-                title="CONNECTION"
-                sub="universal picker · quick reconnect · bridge relay · STK500 chip verify"
+                title="Connection"
+                sub="universal picker — quick reconnect — bridge relay — STK500 chip verify"
                 right={<LedDot tone={ledTone} />}
               />
 
@@ -1747,7 +1747,7 @@ export default function ArduinoPage() {
                   label={
                     serialSupported
                       ? env.platform === "android"
-                        ? "Opens the WebUSB chooser filtered to genuine Arduino CDC boards (VID 0x2341 · Uno R3 0x0043) — tap Connect, then allow the USB permission popup"
+                        ? "Opens the WebUSB chooser filtered to genuine Arduino CDC boards (VID 0x2341 — Uno R3 0x0043) — tap Connect, then allow the USB permission popup"
                         : "Opens the USB picker showing EVERY serial port — no vendor filter, so CP210x / FTDI / PL2303 / ESP32 / Pico boards all appear"
                       : (env.unsupportedReason ??
                         "Direct USB needs Chrome/Edge on desktop — use the Remote Serial Bridge below instead")
@@ -1812,7 +1812,7 @@ export default function ArduinoPage() {
 
               {quickPorts.length > 0 && (
                 <div className="space-y-1.5">
-                  <span className="text-[11px] uppercase tracking-wider text-foreground/35">
+                  <span className="text-[11px] tracking-wider text-foreground/35">
                     Quick reconnect — already authorized, no picker
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -2028,7 +2028,7 @@ export default function ArduinoPage() {
                 />
                 <InfoRow
                   label="Bootloader"
-                  value={board ? `${board.bootloader ?? "stk500v1"} · ${board.baud} baud` : "—"}
+                  value={board ? `${board.bootloader ?? "stk500v1"} — ${board.baud} baud` : "—"}
                 />
               </dl>
 
@@ -2065,7 +2065,7 @@ export default function ArduinoPage() {
               <PanelHead
                 step="02"
                 icon={Cpu}
-                title="SKETCH LAB"
+                title="Sketch lab"
                 sub="edit → compile (arduino-cli on the server or your machine) → hex lands in panel 03"
                 right={
                   dirty ? (
@@ -2079,7 +2079,7 @@ export default function ArduinoPage() {
               {/* toolbar: template / my sketches / name / save / copy / download */}
               <div className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider text-foreground/35" htmlFor="template-select">
+                  <label className="text-[11px] tracking-wider text-foreground/35" htmlFor="template-select">
                     Templates
                   </label>
                   <Select value={sketchId} onValueChange={loadTemplate}>
@@ -2096,7 +2096,7 @@ export default function ArduinoPage() {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider text-foreground/35" htmlFor="mysketch-select">
+                  <label className="text-[11px] tracking-wider text-foreground/35" htmlFor="mysketch-select">
                     My sketches ({mySketches.length})
                   </label>
                   <div className="flex gap-2">
@@ -2132,7 +2132,7 @@ export default function ArduinoPage() {
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider text-foreground/35" htmlFor="sketch-name">
+                  <label className="text-[11px] tracking-wider text-foreground/35" htmlFor="sketch-name">
                     Sketch name
                   </label>
                   <div className="flex gap-2">
@@ -2173,13 +2173,13 @@ export default function ArduinoPage() {
                 maxHeightClass="max-h-[380px]"
               />
               <p className="-mt-2 text-[10px] text-foreground/30">
-                Tab indents · Ctrl/Cmd + Enter compiles · {source.split("\n").length} lines · {source.length} chars
+                Tab indents — Ctrl/Cmd + Enter compiles — {source.split("\n").length} lines — {source.length} chars
               </p>
 
               {/* compiler bar */}
               <div className="grid items-end gap-2 md:grid-cols-[1fr_1fr_auto]">
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider text-foreground/35" htmlFor="fqbn-select">
+                  <label className="text-[11px] tracking-wider text-foreground/35" htmlFor="fqbn-select">
                     Board target
                   </label>
                   <Select value={fqbn} onValueChange={setFqbn}>
@@ -2196,7 +2196,7 @@ export default function ArduinoPage() {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider text-foreground/35" htmlFor="compiler-mode">
+                  <label className="text-[11px] tracking-wider text-foreground/35" htmlFor="compiler-mode">
                     Compiler host
                   </label>
                   <Select value={compileMode} onValueChange={(v) => setCompileMode(v as CompilerMode)}>
@@ -2230,7 +2230,7 @@ export default function ArduinoPage() {
               {/* compiler probes + bridge url */}
               <div className="rounded-lg border border-border bg-muted/50 p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] uppercase tracking-wider text-foreground/35">Compiler hosts</span>
+                  <span className="text-[11px] tracking-wider text-foreground/35">Compiler hosts</span>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -2354,7 +2354,7 @@ export default function ArduinoPage() {
               <PanelHead
                 step="03"
                 icon={Zap}
-                title="FIRMWARE FLASHER"
+                title="Firmware flasher"
                 sub="hand-rolled STK500v1 over Web Serial — no external flashing libs"
                 right={
                   board ? (
@@ -2447,7 +2447,7 @@ export default function ArduinoPage() {
                     </Badge>
                     <span className="font-mono text-muted-foreground">{hexMeta.name}</span>
                     <span className="text-foreground/40">
-                      {hexMeta.dataBytes} program bytes · image span {(hexMeta.spanBytes / 1024).toFixed(1)} KB ·
+                      {hexMeta.dataBytes} program bytes — image span {(hexMeta.spanBytes / 1024).toFixed(1)} KB ·
                       gaps filled 0xFF
                     </span>
                   </div>
@@ -2496,7 +2496,7 @@ export default function ArduinoPage() {
                     <div className="flex-1">
                       <p className="text-sm font-bold text-emerald-300">Flash verdict: SUCCESS</p>
                       <p className="mt-0.5 text-xs text-emerald-200/80">
-                        {flashResult.pages} pages · {flashResult.bytes} bytes · {flashResult.seconds}s — the bootloader
+                        {flashResult.pages} pages — {flashResult.bytes} bytes — {flashResult.seconds}s — the bootloader
                         jumped to the app.
                       </p>
                       <Button
@@ -2558,8 +2558,8 @@ export default function ArduinoPage() {
               <PanelHead
                 step="04"
                 icon={FileDown}
-                title="SKETCH LIBRARY"
-                sub="gate-firmware sources · 9600 8N1 · terminal commands documented"
+                title="Sketch library"
+                sub="gate-firmware sources — 9600 8N1 — terminal commands documented"
               />
               <div className="flex max-h-[520px] flex-col gap-3 overflow-y-auto pr-1 [scrollbar-gutter:stable] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-foreground/20 [&::-webkit-scrollbar-track]:bg-transparent">
                 {SKETCHES.map((s) => {
@@ -2637,8 +2637,8 @@ export default function ArduinoPage() {
               <PanelHead
                 step="05"
                 icon={Terminal}
-                title="CONTROL TERMINAL & INGESTION"
-                sub="serial REPL (history + macros) · ATX1 lines → batched POST /api/gate/sensor-events"
+                title="Control terminal & ingestion"
+                sub="serial REPL (history + macros) — ATX1 lines → batched POST /api/gate/sensor-events"
                 right={
                   <div className="flex items-center gap-2">
                     <LedDot tone={monitorRunning ? "on" : "idle"} />
@@ -2651,7 +2651,7 @@ export default function ArduinoPage() {
 
               <div className="flex flex-wrap items-end gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider text-foreground/35" htmlFor="monitor-baud">
+                  <label className="text-[11px] tracking-wider text-foreground/35" htmlFor="monitor-baud">
                     Monitor baud
                   </label>
                   <Select value={String(monitorBaud)} onValueChange={(v) => void changeMonitorBaud(Number(v))}>
@@ -2698,7 +2698,7 @@ export default function ArduinoPage() {
               {/* ingest target + status */}
               <div className="grid gap-3 md:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-[11px] uppercase tracking-wider text-foreground/35" htmlFor="ingest-gate">
+                  <label className="text-[11px] tracking-wider text-foreground/35" htmlFor="ingest-gate">
                     Ingest target gate
                   </label>
                   <Select value={gateId} onValueChange={setGateId}>
@@ -2725,14 +2725,14 @@ export default function ArduinoPage() {
                 </div>
                 <div className="rounded-lg border border-border bg-muted/50 p-3 text-[11px]" aria-live="polite">
                   <div className="flex items-center justify-between">
-                    <span className="uppercase tracking-wider text-foreground/35">Ingest status</span>
+                    <span className="tracking-normal text-foreground/35">Ingest status</span>
                     <span className={cn("font-mono", ingestOn ? "text-emerald-300" : "text-foreground/35")}>
                       {ingestOn ? "ARMED" : "OFF"}
                     </span>
                   </div>
                   <p className="mt-1 font-mono text-foreground/70">
                     {ingestStats.lastPosted !== null
-                      ? `last batch: ${ingestStats.lastPosted} accepted${ingestStats.lastSkipped ? `, ${ingestStats.lastSkipped} skipped` : ""} · total ${ingestStats.totalPosted} across ${ingestStats.batches} batch(es)`
+                      ? `last batch: ${ingestStats.lastPosted} accepted${ingestStats.lastSkipped ? `, ${ingestStats.lastSkipped} skipped` : ""} — total ${ingestStats.totalPosted} across ${ingestStats.batches} batch(es)`
                       : "no batches posted yet"}
                   </p>
                   {ingestStats.lastError && <p className="mt-0.5 text-red-400">{ingestStats.lastError}</p>}
@@ -2751,8 +2751,8 @@ export default function ArduinoPage() {
 
               <p className="flex items-center gap-2 text-[11px] text-foreground/35">
                 <Activity className="h-3.5 w-3.5 text-emerald-400/60" aria-hidden="true" />
-                {monitorEventCount} sensor event{monitorEventCount === 1 ? "" : "s"} captured this session · events
-                emerald · errors red · heartbeats violet · your input cyan · chatter slate
+                {monitorEventCount} sensor event{monitorEventCount === 1 ? "" : "s"} captured this session — events
+                emerald — errors red — heartbeats violet — your input cyan — chatter slate
               </p>
             </GlowCard>
           </motion.div>
@@ -2770,7 +2770,7 @@ export default function ArduinoPage() {
               <PanelHead
                 step="06"
                 icon={Activity}
-                title="SERIAL PLOTTER"
+                title="Serial plotter"
                 sub="numeric fields from the stream — STATUS replies, distCm, key:value chatter"
                 right={
                   <Hint label="Wipe all series and start a fresh window">
@@ -2789,7 +2789,7 @@ export default function ArduinoPage() {
               />
               <Plotter plot={plot} heightClass="h-56" />
               <p className="text-[11px] leading-relaxed text-foreground/35">
-                Send <span className="font-mono text-cyan-300">STATUS</span> in panel 05 (or let the geofence sketch
+                Send <span className="font-mono text-cyan-300">Status</span> in panel 05 (or let the geofence sketch
                 emit events) and the values chart here live — up to {MAX_PLOT_SERIES} series × {MAX_PLOT_POINTS}
                 points. <span className="text-foreground/50">ts/uptime fields are excluded</span> so the scale stays useful.
               </p>

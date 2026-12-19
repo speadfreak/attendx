@@ -50,7 +50,7 @@ function Tile({ label, value, tone = "plain", hint }: { label: string; value: st
   const valueCls = tone === "good" ? "text-emerald-200" : tone === "warn" ? "text-amber-200" : tone === "bad" ? "text-rose-200" : "text-foreground";
   return (
     <div className="rounded-xl border border-violet-200/[0.09] bg-violet-200/[0.025] px-3.5 py-3">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-violet-200/45">{label}</p>
+      <p className="text-[10px] font-semibold text-violet-200/45">{label}</p>
       <p className={`mt-1 font-mono text-xl font-semibold ${valueCls}`}>{value}</p>
       {hint && <p className="mt-0.5 text-[10px] text-violet-200/40">{hint}</p>}
     </div>
@@ -98,7 +98,7 @@ export function RecoveryCenter() {
     <article className="gx-panel rounded-2xl p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-violet-200/55">Parent alert reliability</p>
+          <p className="text-[11px] font-semibold text-violet-200/55">Parent alert reliability</p>
           <h2 className="mt-0.5 text-lg font-semibold text-foreground">Recovery Center</h2>
           <p className="mt-1 max-w-xl text-sm text-violet-200/60">Messages that failed, got stuck without a verdict, or died even after a retry — with one-click rescue. Honest history: a retry never rewrites the original failure.</p>
         </div>
@@ -132,7 +132,7 @@ export function RecoveryCenter() {
 
           {data.errorCodes.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.15em] text-violet-200/45">Top failure codes (7d):</span>
+              <span className="text-[10px] font-semibold text-violet-200/45">Top failure codes (7d):</span>
               {data.errorCodes.map((e) => (
                 <span key={e.code ?? "?"} className="rounded-md border border-rose-300/15 bg-rose-300/[0.06] px-2 py-0.5 font-mono text-[10px] text-rose-200/80">{e.code ?? "?"} ×{e.total}</span>
               ))}
@@ -146,7 +146,7 @@ export function RecoveryCenter() {
               {rescueMutation.data.log.map((l, i) => (
                 <p key={i} className="text-violet-100/80"><span className="text-emerald-300">[{l.step}]</span> {l.detail}</p>
               ))}
-              <p className="mt-1 text-violet-200/45">remaining: retryable {rescueMutation.data.remaining.retryable} · stuck {rescueMutation.data.remaining.stuck}</p>
+              <p className="mt-1 text-violet-200/45">remaining: retryable {rescueMutation.data.remaining.retryable} — stuck {rescueMutation.data.remaining.stuck}</p>
             </div>
           )}
 
@@ -158,8 +158,8 @@ export function RecoveryCenter() {
                 {data.stuckRows.map((r) => (
                   <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/20 bg-amber-300/[0.04] px-3 py-2">
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-medium text-foreground">#{r.id} · {r.studentName ?? "unknown"} → {r.parentPhone}</p>
-                      <p className="truncate font-mono text-[10px] text-violet-200/50">{r.provider} · {new Date(r.sentAt).toLocaleString()} · {r.message.slice(0, 60)}</p>
+                      <p className="truncate text-xs font-medium text-foreground">#{r.id} — {r.studentName ?? "unknown"} → {r.parentPhone}</p>
+                      <p className="truncate font-mono text-[10px] text-violet-200/50">{r.provider} — {new Date(r.sentAt).toLocaleString()} — {r.message.slice(0, 60)}</p>
                     </div>
                     <div className="flex shrink-0 gap-2">
                       <button type="button" className="inline-flex items-center gap-1 rounded-md border border-violet-200/15 bg-violet-200/[0.06] px-2.5 py-1 text-[11px] text-foreground hover:bg-violet-200/[0.12]" onClick={() => rescueMutation.mutate("stuck")} disabled={rescueMutation.isPending}>
@@ -186,7 +186,7 @@ export function RecoveryCenter() {
                   <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-300/15 bg-rose-300/[0.04] px-3 py-2.5">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-xs font-semibold text-foreground">#{r.id} · {r.studentName ?? "unknown"}</p>
+                        <p className="text-xs font-semibold text-foreground">#{r.id} — {r.studentName ?? "unknown"}</p>
                         <span className="font-mono text-[10px] text-violet-200/55">{r.parentPhone}</span>
                         {r.errorCode && <span className="rounded bg-rose-300/10 px-1.5 py-0.5 font-mono text-[9px] text-rose-200">{r.errorCode}</span>}
                         <span className="rounded bg-violet-200/[0.08] px-1.5 py-0.5 text-[9px] text-violet-200/60">{r.attempts} attempt{r.attempts === 1 ? "" : "s"}</span>
@@ -205,7 +205,7 @@ export function RecoveryCenter() {
           {/* Provider mix */}
           {data.providerBreakdown7d.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.15em] text-violet-200/45">Carrier mix (7d):</span>
+              <span className="text-[10px] font-semibold text-violet-200/45">Carrier mix (7d):</span>
               {data.providerBreakdown7d.map((p) => (
                 <span key={p.provider} className="inline-flex items-center gap-1 rounded-md border border-violet-200/[0.1] bg-violet-200/[0.04] px-2 py-0.5 text-[10px] text-violet-200/70">
                   <Inbox size={10} />{p.provider} ×{p.total}

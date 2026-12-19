@@ -22,12 +22,12 @@ export default function OpsTerminalPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1200px] min-w-0 space-y-4 pb-10">
-      <header className="gx-top-sheen relative overflow-hidden rounded-2xl border border-violet-200/10 bg-[radial-gradient(ellipse_at_top_right,rgba(139,92,246,0.16),transparent_48%),linear-gradient(120deg,hsl(var(--card)),hsl(var(--background)))] px-5 py-6 sm:px-7">
+      <header className="gx-top-sheen relative overflow-hidden rounded-2xl border border-violet-200/10 bg-[radial-gradient(ellipse_at_top_right,rgba(139,146,160,0.16),transparent_48%),linear-gradient(120deg,hsl(var(--card)),hsl(var(--background)))] px-5 py-6 sm:px-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="mb-3 flex items-center gap-2 text-violet-200/60">
               <span className="h-1.5 w-1.5 rounded-full bg-violet-300" />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.15em]">AttendX / Administration</span>
+              <span className="text-[11px] font-semibold">AttendX / Administration</span>
             </div>
             <h1 className="gx-title-gradient flex items-center gap-3 text-3xl font-semibold tracking-[-0.04em] sm:text-4xl">
               <TerminalSquare size={30} className="text-violet-200" />Ops Terminal

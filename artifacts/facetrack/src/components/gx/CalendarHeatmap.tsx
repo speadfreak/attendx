@@ -107,7 +107,7 @@ export function CalendarHeatmap({
             </div>
           ))}
         </div>
-        <div className="flex items-center gap-3 mt-2 text-[9px] text-foreground/30 uppercase tracking-wider">
+        <div className="flex items-center gap-3 mt-2 text-[9px] text-foreground/30 tracking-wider">
           <span className="flex items-center gap-1"><span className="heatmap-cell hm-present inline-block" /> Present</span>
           <span className="flex items-center gap-1"><span className="heatmap-cell hm-late inline-block" /> Late</span>
           <span className="flex items-center gap-1"><span className="heatmap-cell hm-absent inline-block" /> Absent</span>

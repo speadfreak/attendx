@@ -29,17 +29,17 @@ export function ParentReach() {
     <article className="gx-panel rounded-2xl p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-violet-200/55">Every parent, reached</p>
+          <p className="text-[11px] font-semibold text-violet-200/55">Every parent, reached</p>
           <h2 className="mt-0.5 text-lg font-semibold text-foreground">Parent Reach</h2>
           <p className="mt-1 max-w-xl text-sm text-violet-200/60">Who would actually receive an alert today? Numbers that cannot normalize to E.164 (+{data?.defaultCountry ?? "251"} …) silently never get a message.</p>
         </div>
         <div className="flex gap-3">
           <div className="rounded-xl border border-violet-200/[0.09] bg-violet-200/[0.025] px-4 py-2.5 text-center">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-violet-200/45">Students</p>
+            <p className="text-[10px] font-semibold text-violet-200/45">Students</p>
             <p className="mt-0.5 font-mono text-xl font-semibold text-foreground">{data?.totalStudents ?? "…"}</p>
           </div>
           <div className={`rounded-xl border px-4 py-2.5 text-center ${coverage != null && coverage < 0.9 ? "border-amber-300/25 bg-amber-300/[0.06]" : "border-emerald-300/20 bg-emerald-300/[0.06]"}`}>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-violet-200/45">Reachable</p>
+            <p className="text-[10px] font-semibold text-violet-200/45">Reachable</p>
             <p className="mt-0.5 font-mono text-xl font-semibold text-foreground">{coverage != null ? `${Math.round(coverage * 100)}%` : "…"}</p>
           </div>
         </div>
@@ -64,23 +64,23 @@ export function ParentReach() {
                   <AreaChart data={data.volume14d} margin={{ top: 4, right: 8, bottom: 0, left: -18 }}>
                     <defs>
                       <linearGradient id="reachTotal" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#a78bfa" stopOpacity={0.45} />
-                        <stop offset="100%" stopColor="#a78bfa" stopOpacity={0.03} />
+                        <stop offset="0%" stopColor="#8B92A0" stopOpacity={0.45} />
+                        <stop offset="100%" stopColor="#8B92A0" stopOpacity={0.03} />
                       </linearGradient>
                       <linearGradient id="reachDelivered" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#34d399" stopOpacity={0.4} />
-                        <stop offset="100%" stopColor="#34d399" stopOpacity={0.03} />
+                        <stop offset="0%" stopColor="#4ADE80" stopOpacity={0.4} />
+                        <stop offset="100%" stopColor="#4ADE80" stopOpacity={0.03} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(139,92,246,0.12)" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(139,146,160,0.12)" />
                     <XAxis dataKey="day" tick={{ fontSize: 9, fill: "rgba(196,181,253,0.55)" }} tickFormatter={(v: string) => v.slice(5)} />
                     <YAxis tick={{ fontSize: 9, fill: "rgba(196,181,253,0.55)" }} allowDecimals={false} />
                     <Tooltip
-                      contentStyle={{ background: "#170f26", border: "1px solid rgba(139,92,246,0.3)", borderRadius: 10, fontSize: 12 }}
+                      contentStyle={{ background: "#170f26", border: "1px solid rgba(139,146,160,0.3)", borderRadius: 10, fontSize: 12 }}
                       labelStyle={{ color: "#c4b5fd" }}
                     />
-                    <Area type="monotone" dataKey="total" stroke="#a78bfa" fill="url(#reachTotal)" strokeWidth={2} name="sent" />
-                    <Area type="monotone" dataKey="delivered" stroke="#34d399" fill="url(#reachDelivered)" strokeWidth={2} name="delivered" />
+                    <Area type="monotone" dataKey="total" stroke="#8B92A0" fill="url(#reachTotal)" strokeWidth={2} name="sent" />
+                    <Area type="monotone" dataKey="delivered" stroke="#4ADE80" fill="url(#reachDelivered)" strokeWidth={2} name="delivered" />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -99,7 +99,7 @@ export function ParentReach() {
                   <div key={s.id} className="flex items-center justify-between gap-2 rounded-lg border border-amber-300/15 bg-amber-300/[0.04] px-2.5 py-1.5">
                     <div className="min-w-0">
                       <p className="truncate text-xs font-medium text-foreground">{s.name}</p>
-                      <p className="font-mono text-[10px] text-violet-200/50">{s.studentId} · {s.classroomName ?? "no class"}</p>
+                      <p className="font-mono text-[10px] text-violet-200/50">{s.studentId} — {s.classroomName ?? "no class"}</p>
                     </div>
                     <span className="shrink-0 rounded bg-amber-300/10 px-1.5 py-0.5 font-mono text-[9px] text-amber-200">{s.parentPhone || "EMPTY"}</span>
                   </div>

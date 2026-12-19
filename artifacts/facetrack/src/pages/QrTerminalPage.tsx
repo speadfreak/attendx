@@ -78,9 +78,9 @@ function requestGeoFix(): Promise<GeoFix | null> {
 /** Feed row tint per verdict. */
 const FEED_STYLES: Record<Exclude<Verdict, null>, { border: string; bg: string }> = {
   valid: { border: "rgba(34,197,94,0.18)", bg: "rgba(34,197,94,0.05)" },
-  duplicate: { border: "rgba(245,158,11,0.18)", bg: "rgba(245,158,11,0.05)" },
-  blocked: { border: "rgba(239,68,68,0.18)", bg: "rgba(239,68,68,0.05)" },
-  geofence: { border: "rgba(239,68,68,0.30)", bg: "rgba(239,68,68,0.09)" },
+  duplicate: { border: "rgba(242,169,59,0.18)", bg: "rgba(242,169,59,0.05)" },
+  blocked: { border: "rgba(232,82,79,0.18)", bg: "rgba(232,82,79,0.05)" },
+  geofence: { border: "rgba(232,82,79,0.30)", bg: "rgba(232,82,79,0.09)" },
   replayed: { border: "rgba(148,163,184,0.25)", bg: "rgba(148,163,184,0.07)" },
   queued: { border: "rgba(148,163,184,0.25)", bg: "rgba(148,163,184,0.07)" },
 };
@@ -457,9 +457,9 @@ export default function QrTerminalPage() {
 
   const verdictStyles: Record<Exclude<Verdict, null>, { bg: string; ring: string; label: string; cls: string }> = {
     valid: { bg: "rgba(34,197,94,0.14)", ring: "rgba(34,197,94,0.55)", label: "WELCOME", cls: "text-emerald-400" },
-    duplicate: { bg: "rgba(245,158,11,0.12)", ring: "rgba(245,158,11,0.5)", label: "ALREADY IN", cls: "text-amber-400" },
-    blocked: { bg: "rgba(239,68,68,0.12)", ring: "rgba(239,68,68,0.5)", label: "DENIED", cls: "text-red-400" },
-    geofence: { bg: "rgba(239,68,68,0.18)", ring: "rgba(239,68,68,0.7)", label: "OUT OF BOUNDS", cls: "text-red-400" },
+    duplicate: { bg: "rgba(242,169,59,0.12)", ring: "rgba(242,169,59,0.5)", label: "ALREADY IN", cls: "text-amber-400" },
+    blocked: { bg: "rgba(232,82,79,0.12)", ring: "rgba(232,82,79,0.5)", label: "DENIED", cls: "text-red-400" },
+    geofence: { bg: "rgba(232,82,79,0.18)", ring: "rgba(232,82,79,0.7)", label: "OUT OF BOUNDS", cls: "text-red-400" },
     replayed: { bg: "rgba(148,163,184,0.12)", ring: "rgba(148,163,184,0.45)", label: "ALREADY RECORDED", cls: "text-muted-foreground" },
     queued: { bg: "rgba(148,163,184,0.10)", ring: "rgba(148,163,184,0.4)", label: "QUEUED OFFLINE", cls: "text-muted-foreground" },
   };
@@ -475,7 +475,7 @@ export default function QrTerminalPage() {
               className="flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3 shadow-lg"
               style={{
                 background: "color-mix(in oklab, hsl(var(--card)) 92%, transparent)",
-                borderColor: online ? "hsl(var(--border))" : "rgba(239,68,68,0.5)",
+                borderColor: online ? "hsl(var(--border))" : "rgba(232,82,79,0.5)",
                 backdropFilter: "blur(8px)",
               }}
             >
@@ -484,7 +484,7 @@ export default function QrTerminalPage() {
                 title={online ? "Connected to the server" : "Offline — scans are spooled locally"}
               >
                 <span className={`inline-block h-2 w-2 rounded-full ${online ? "bg-emerald-400" : "bg-red-400"}`} />
-                <span className="text-[10px] font-mono uppercase tracking-widest text-foreground/50">
+                <span className="text-[10px] font-mono text-foreground/50">
                   {online ? "online" : "offline"}
                 </span>
               </span>
@@ -518,8 +518,8 @@ export default function QrTerminalPage() {
         )}
 
         <div className="gx-page-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <SectionTitle className="gx-title-gradient" sub="DOOR TERMINAL · TAP BADGE TO CHECK IN">
-            QR TERMINAL
+          <SectionTitle className="gx-title-gradient" sub="Door terminal — tap badge to check in">
+            QR terminal
           </SectionTitle>
           <div className="flex items-center gap-2">
             <button
@@ -594,14 +594,14 @@ export default function QrTerminalPage() {
                 {verdict === "replayed" && <Info className="w-9 h-9 text-muted-foreground" />}
                 {verdict === "queued" && <CloudUpload className="w-9 h-9 text-muted-foreground" />}
                 <div className="text-left">
-                  <p className={`text-2xl font-black tracking-widest ${verdictStyles[verdict].cls}`} style={{ fontFamily: "'Orbitron', monospace" }}>
+                  <p className={`text-2xl font-black ${verdictStyles[verdict].cls}`} style={{ fontFamily: "'Space Grotesk', monospace" }}>
                     {verdictStyles[verdict].label}
                   </p>
                   <p className="text-sm text-foreground/70 mt-1">{scanResult.student?.name ?? scanResult.message}</p>
                   {scanResult.student && (
                     <p className="text-xs text-foreground/40 mt-0.5 font-mono">
-                      {scanResult.student.studentId}{scanResult.attendance?.status ? ` · ${scanResult.attendance.status.toUpperCase()}` : ""}
-                      {scanResult.attendance?.markedAt ? ` · ${format(new Date(scanResult.attendance.markedAt), "HH:mm:ss")}` : ""}
+                      {scanResult.student.studentId}{scanResult.attendance?.status ? ` — ${scanResult.attendance.status.toUpperCase()}` : ""}
+                      {scanResult.attendance?.markedAt ? ` — ${format(new Date(scanResult.attendance.markedAt), "HH:mm:ss")}` : ""}
                     </p>
                   )}
                   {scanResult.replayed && (
@@ -613,11 +613,11 @@ export default function QrTerminalPage() {
               </div>
               {scanResult.fraudScore != null && scanResult.fraudScore > 0 && (
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-amber-300">
-                    <AlertTriangle size={11} /> Flagged for review · score {scanResult.fraudScore}
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-amber-300">
+                    <AlertTriangle size={11} /> Flagged for review — score {scanResult.fraudScore}
                   </span>
                   {scanResult.fraudSignals && scanResult.fraudSignals.length > 0 && (
-                    <span className="font-mono text-[10px] text-amber-200/70">{scanResult.fraudSignals.join(" · ")}</span>
+                    <span className="font-mono text-[10px] text-amber-200/70">{scanResult.fraudSignals.join(" — ")}</span>
                   )}
                 </div>
               )}
@@ -666,17 +666,17 @@ export default function QrTerminalPage() {
                     <div className="absolute bottom-3 left-3 w-8 h-8 border-b-2 border-l-2 border-purple-400 rounded-bl" />
                     <div className="absolute bottom-3 right-3 w-8 h-8 border-b-2 border-r-2 border-purple-400 rounded-br" />
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                      <div className="w-56 h-56 rounded-3xl border-2 border-purple-500/30" style={{ boxShadow: "0 0 24px rgba(155,91,255,0.15)" }} />
+                      <div className="w-56 h-56 rounded-3xl border-2 border-purple-500/30" style={{ boxShadow: "0 0 24px rgba(139,146,160,0.15)" }} />
                     </div>
                     <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/70 px-3 py-1 rounded-full">
                       <ScanLine size={11} className="text-purple-400" />
-                      <span className="text-[10px] text-white/60 font-mono">SCANNING · {cameraLabel.slice(0, 24)}</span>
+                      <span className="text-[10px] text-white/60 font-mono">SCANNING — {cameraLabel.slice(0, 24)}</span>
                     </div>
                   </>
                 )}
               </div>
 
-              {/* camera controls: picker · flip · torch */}
+              {/* camera controls: picker — flip — torch */}
               <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 border-t border-purple-500/10">
                 {devices.length > 0 && (
                   <select
@@ -730,7 +730,7 @@ export default function QrTerminalPage() {
             <GlowCard variant="gradient" className="p-4">
               <div className="flex items-center gap-2 mb-3">
                 <Keyboard size={13} className="text-purple-400" />
-                <p className="text-[10px] uppercase tracking-widest text-foreground/40">Manual / USB scanner entry</p>
+                <p className="text-[10px] text-foreground/40">Manual / USB scanner entry</p>
               </div>
               <form
                 onSubmit={(e) => { e.preventDefault(); void submitToken(manualToken); setManualToken(""); }}
@@ -747,15 +747,15 @@ export default function QrTerminalPage() {
               <div className="grid grid-cols-3 gap-2 mt-4">
                 <div className="gx-stat rounded-lg bg-emerald-500/8 border border-emerald-500/15 p-2.5 text-center">
                   <p className="counter-num text-lg text-emerald-400">{counter.valid}</p>
-                  <p className="text-[8px] uppercase tracking-widest text-foreground/30">valid today</p>
+                  <p className="text-[8px] text-foreground/30">valid today</p>
                 </div>
                 <div className="gx-stat rounded-lg bg-amber-500/8 border border-amber-500/15 p-2.5 text-center">
                   <p className="counter-num text-lg text-amber-400">{counter.duplicate}</p>
-                  <p className="text-[8px] uppercase tracking-widest text-foreground/30">duplicates</p>
+                  <p className="text-[8px] text-foreground/30">duplicates</p>
                 </div>
                 <div className="gx-stat rounded-lg bg-red-500/8 border border-red-500/15 p-2.5 text-center">
                   <p className="counter-num text-lg text-red-400">{counter.anomalies}</p>
-                  <p className="text-[8px] uppercase tracking-widest text-foreground/30">blocked</p>
+                  <p className="text-[8px] text-foreground/30">blocked</p>
                 </div>
               </div>
             </GlowCard>
@@ -767,7 +767,7 @@ export default function QrTerminalPage() {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
                   <StatusDot tone="green" pulse />
-                  <h3 className="text-sm font-semibold uppercase tracking-widest gx-gradient-text">DOOR FEED</h3>
+                  <h3 className="text-sm font-semibold gx-gradient-text">Door feed</h3>
                 </div>
                 <StatusBadge value="valid" label="LIVE" tone="green" />
               </div>

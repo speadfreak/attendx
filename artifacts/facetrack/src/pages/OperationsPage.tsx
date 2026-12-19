@@ -45,13 +45,14 @@ import { SmsHealthCard } from "@/components/SmsHealthCard";
 import { GatewayManager } from "@/components/ops/GatewayManager";
 import { RecoveryCenter } from "@/components/ops/RecoveryCenter";
 import { ParentReach } from "@/components/ops/ParentReach";
+import { ReadinessPanel } from "@/components/ops/ReadinessPanel";
 import { OpsTerminal } from "@/components/ops/OpsTerminal";
 import { CameraNetworkCard } from "@/components/CameraNetworkCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
 const panel = "gx-panel rounded-2xl";
-const label = "text-[11px] font-semibold uppercase tracking-[0.15em] text-violet-200/55";
+const label = "text-[11px] font-semibold text-violet-200/55";
 const quiet = "text-sm text-violet-200/55";
 const actionClass = "gx-glow-hover inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-violet-200/15 bg-violet-200/[0.06] px-3.5 text-sm font-medium text-foreground transition-colors hover:bg-violet-200/[0.12] disabled:pointer-events-none disabled:opacity-45";
 const accentAction = "gx-btn-accent gx-gradient-pan gx-focus-ring inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-semibold text-white transition-all disabled:pointer-events-none disabled:opacity-45";
@@ -433,7 +434,7 @@ export default function OperationsPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1480px] min-w-0 space-y-4 sm:space-y-6 pb-10">
-      <header className="gx-top-sheen relative overflow-hidden rounded-2xl border border-violet-200/10 bg-[radial-gradient(ellipse_at_top_right,rgba(139,92,246,0.16),transparent_48%),linear-gradient(120deg,hsl(var(--card)),hsl(var(--background)))] px-5 py-6 sm:px-7 sm:py-8">
+      <header className="gx-top-sheen relative overflow-hidden rounded-2xl border border-violet-200/10 bg-[radial-gradient(ellipse_at_top_right,rgba(139,146,160,0.16),transparent_48%),linear-gradient(120deg,hsl(var(--card)),hsl(var(--background)))] px-5 py-6 sm:px-7 sm:py-8">
         <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full border border-violet-200/[0.07]" aria-hidden="true" />
         <div className="absolute -right-2 -top-9 h-36 w-36 rounded-full border border-violet-200/[0.08]" aria-hidden="true" />
         <div className="relative flex flex-col justify-between gap-5 md:flex-row md:items-end">
@@ -495,7 +496,7 @@ export default function OperationsPage() {
                     {heartbeatFresh ? <CheckCircle2 size={14} /> : <AlertCircle size={14} />}
                     {heartbeatFresh ? `Heartbeat within ${piQuery.data?.staleAfterSeconds}s freshness window` : `Heartbeat exceeds ${piQuery.data?.staleAfterSeconds ?? "the"}s freshness window`}
                   </div>
-                  <span className="flex items-center gap-2 text-xs text-violet-200/50"><Fan size={14} />Fan {device.fanState}{device.fanTempC == null ? "" : ` · ${device.fanTempC.toFixed(1)}°C`}</span>
+                  <span className="flex items-center gap-2 text-xs text-violet-200/50"><Fan size={14} />Fan {device.fanState}{device.fanTempC == null ? "" : ` — ${device.fanTempC.toFixed(1)}°C`}</span>
                 </div>
               </>
             )}
@@ -521,7 +522,7 @@ export default function OperationsPage() {
               </div>
               <code className="mt-2 block break-all rounded-lg bg-black/20 p-2.5 font-mono text-xs leading-relaxed text-foreground" data-testid="text-pairing-token">{pairing.token}</code>
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] text-amber-200/55">Expires {formatTime(pairing.expiresAt)} · Device {pairing.deviceId}</span>
+                <span className="text-[11px] text-amber-200/55">Expires {formatTime(pairing.expiresAt)} — Device {pairing.deviceId}</span>
                 <button type="button" onClick={() => void copyToken()} className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200 hover:text-amber-300">
                   {copied ? <Check size={13} /> : <Clipboard size={13} />}{copied ? "Copied" : "Copy token"}
                 </button>
@@ -568,7 +569,7 @@ export default function OperationsPage() {
               <div className="mt-4 rounded-xl border border-violet-200/[0.08] bg-muted p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="flex items-center gap-2 text-xs font-semibold text-foreground"><Activity size={14} className="text-violet-300" />Rolling window counts</p>
-                  <span className="text-[10px] text-violet-200/40">last 60 minutes · {gate.windowSeconds}s windows</span>
+                  <span className="text-[10px] text-violet-200/40">last 60 minutes — {gate.windowSeconds}s windows</span>
                 </div>
                 {gateWindowsQuery.isLoading ? <Skeleton className="mt-3 h-48 sm:h-56" /> :
                   gateWindowsQuery.isError ? <div className="mt-3"><ErrorNotice message="Window history could not be loaded." onRetry={() => void gateWindowsQuery.refetch()} /></div> :
@@ -586,16 +587,16 @@ export default function OperationsPage() {
                               itemStyle={{ color: "hsl(var(--popover-foreground))", fontSize: 11 }}
                             />
                             <Legend wrapperStyle={{ fontSize: 11, color: "hsl(var(--muted-foreground))" }} />
-                            <Line type="monotone" dataKey="camera" name="Camera" stroke="#a78bfa" strokeWidth={2} dot={false} />
-                            <Line type="monotone" dataKey="ultrasonic" name="Ultrasonic" stroke="#34d399" strokeWidth={2} dot={false} />
-                            <Line type="monotone" dataKey="ir" name="IR beam" stroke="#22d3ee" strokeWidth={2} dot={false} />
+                            <Line type="monotone" dataKey="camera" name="Camera" stroke="#8B92A0" strokeWidth={2} dot={false} />
+                            <Line type="monotone" dataKey="ultrasonic" name="Ultrasonic" stroke="#4ADE80" strokeWidth={2} dot={false} />
+                            <Line type="monotone" dataKey="ir" name="IR beam" stroke="#8B92A0" strokeWidth={2} dot={false} />
                             {gateAlertDots.map((dot) => (
                               <ReferenceDot
                                 key={`${dot.time}-${dot.mode}`}
                                 x={dot.time}
                                 y={dot.y}
                                 r={5}
-                                fill={dot.mode === "sensor_conflict" ? "#f87171" : "#fbbf24"}
+                                fill={dot.mode === "sensor_conflict" ? "#E8524F" : "#F2A93B"}
                                 stroke="hsl(var(--muted))"
                                 strokeWidth={1.5}
                               />
@@ -618,7 +619,7 @@ export default function OperationsPage() {
               <div className="mt-4 border-t border-violet-200/[0.08] pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-foreground">Recent alerts</p>
-                  <span className="text-[10px] text-violet-200/40">unresolved first · showing {gateAlertRows.length}</span>
+                  <span className="text-[10px] text-violet-200/40">unresolved first — showing {gateAlertRows.length}</span>
                 </div>
                 {gateAlertsQuery.isLoading ? <div className="mt-2 space-y-2"><Skeleton className="h-12" /><Skeleton className="h-12" /></div> :
                   gateAlertsQuery.isError ? <div className="mt-2"><ErrorNotice message="Gate alerts could not be loaded." onRetry={() => void gateAlertsQuery.refetch()} /></div> :
@@ -678,12 +679,12 @@ export default function OperationsPage() {
               </div>
               {failedJobs.length > 0 && (
                 <div className="mt-4 space-y-2">
-                  <p className="text-xs font-semibold text-rose-300">Failed jobs · retry individually</p>
+                  <p className="text-xs font-semibold text-rose-300">Failed jobs — retry individually</p>
                   {failedJobs.slice(0, 3).map((job) => (
                     <div key={job.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-300/10 bg-rose-300/[0.035] px-3 py-2.5">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-foreground" title={job.type}>{job.type} <span className="font-mono text-xs text-violet-200/40">#{job.id}</span></p>
-                        <p className="mt-0.5 truncate text-xs text-rose-300/60" title={job.error || "No error detail returned"}>{job.error || "No error detail returned"} · {job.attempts} attempts</p>
+                        <p className="mt-0.5 truncate text-xs text-rose-300/60" title={job.error || "No error detail returned"}>{job.error || "No error detail returned"} — {job.attempts} attempts</p>
                       </div>
                       <button type="button" onClick={() => retryJob(job.id)} disabled={retryMutation.isPending} className={actionClass} data-testid={`button-retry-job-${job.id}`}><RotateCcw size={14} />Retry</button>
                     </div>
@@ -692,7 +693,7 @@ export default function OperationsPage() {
               )}
               <div className="mt-4 overflow-x-auto rounded-xl border border-violet-200/[0.08]" role="region" aria-label="Recent jobs table" tabIndex={0}>
                 <div className="min-w-[480px]">
-                  <div className="grid grid-cols-[1.2fr_0.8fr_auto] gap-2 border-b border-violet-200/[0.08] bg-violet-200/[0.025] px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-violet-200/40">
+                  <div className="grid grid-cols-[1.2fr_0.8fr_auto] gap-2 border-b border-violet-200/[0.08] bg-violet-200/[0.025] px-3 py-2 text-[10px] font-semibold tracking-wider text-violet-200/40">
                     <span>Job</span><span>Worker</span><span>Status</span>
                   </div>
                   {recentJobs.length === 0 ? <p className="px-3 py-6 text-center text-xs text-violet-200/45">No jobs have been reported.</p> :
@@ -722,7 +723,7 @@ export default function OperationsPage() {
             <p className="flex items-center gap-2 text-xs font-semibold text-foreground"><Activity size={14} className="text-violet-300" />Recent log request</p>
             {recentLogJob ? (
               <div className="mt-2">
-                <p className="text-[11px] text-violet-200/45">Job #{recentLogJob.id} · {recentLogJob.status} · {formatTime(recentLogJob.completedAt || recentLogJob.createdAt)}</p>
+                <p className="text-[11px] text-violet-200/45">Job #{recentLogJob.id} — {recentLogJob.status} — {formatTime(recentLogJob.completedAt || recentLogJob.createdAt)}</p>
                 {recentLogJob.status === "failed" && <p className="mt-1 text-xs text-rose-300">{recentLogJob.error || "Log request failed."}</p>}
                 {recentLogJob.result && <pre className="mt-2 max-h-44 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/20 p-2.5 font-mono text-[10px] leading-relaxed text-violet-200/65">{JSON.stringify(recentLogJob.result, null, 2)}</pre>}
               </div>
@@ -775,8 +776,8 @@ export default function OperationsPage() {
                               <p className="text-sm font-semibold text-foreground">{review.studentName || "Unidentified student"}</p>
                               <span className={`rounded-md px-2 py-0.5 font-mono text-[11px] ${review.confidence < 0.7 ? "bg-rose-300/10 text-rose-300" : "bg-amber-200/10 text-amber-200"}`}>{(review.confidence * 100).toFixed(1)}% confidence</span>
                             </div>
-                            <p className="mt-1 text-xs text-violet-200/50">{review.classroomName || "Classroom not assigned"} · {review.source.replaceAll("-", " ")} · {formatTime(review.createdAt)}</p>
-                            <p className="mt-1 font-mono text-[10px] text-violet-200/35">Student record {review.studentId ?? "not matched"} · Review #{review.id}</p>
+                            <p className="mt-1 text-xs text-violet-200/50">{review.classroomName || "Classroom not assigned"} — {review.source.replaceAll("-", " ")} — {formatTime(review.createdAt)}</p>
+                            <p className="mt-1 font-mono text-[10px] text-violet-200/35">Student record {review.studentId ?? "not matched"} — Review #{review.id}</p>
                           </div>
                           <div className="flex shrink-0 gap-2">
                             <button type="button" onClick={() => decideReview(review.id, "approve")} disabled={decisionMutation.isPending} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-emerald-300/15 px-3 text-xs font-semibold text-emerald-200 hover:bg-emerald-300/25 disabled:opacity-45" data-testid={`button-approve-review-${review.id}`}><Check size={14} />Approve</button>
@@ -804,7 +805,7 @@ export default function OperationsPage() {
                     <span className="font-mono text-sm font-semibold text-foreground">{threshold ? `${(Number(threshold) * 100).toFixed(0)}%` : "—"}</span>
                   </div>
                   <input id="confidence-threshold" data-testid="input-confidence-threshold" type="range" min="0.1" max="0.99" step="0.01" value={threshold || settingsQuery.data?.confidenceThreshold || 0.1} onChange={(event) => setThreshold(event.target.value)} className="w-full accent-violet-300" />
-                  <div className="mt-1 flex justify-between text-[10px] text-violet-200/35"><span>10% · more reviews</span><span>99% · fewer matches</span></div>
+                  <div className="mt-1 flex justify-between text-[10px] text-violet-200/35"><span>10% — more reviews</span><span>99% — fewer matches</span></div>
                 </div>
                 <div>
                   <label htmlFor="retention-days" className="mb-2 block text-xs font-semibold text-violet-200/75">Rejected review retention</label>
@@ -869,6 +870,7 @@ export default function OperationsPage() {
       </section>
 
       {/* ── Notification backbone: gateways, recovery, reach, terminal ── */}
+      <ReadinessPanel />
       <GatewayManager />
       <RecoveryCenter />
       <ParentReach />
@@ -882,7 +884,7 @@ export default function OperationsPage() {
               heatmapQuery.data?.length ? (
                 <div className="overflow-x-auto" role="region" aria-label="Confidence heatmap table" tabIndex={0}>
                   <div className="min-w-[520px]">
-                    <div className="grid grid-cols-[1.2fr_1fr_0.8fr_1fr] gap-2 border-b border-violet-200/[0.08] pb-2 text-[10px] font-semibold uppercase tracking-wider text-violet-200/40">
+                    <div className="grid grid-cols-[1.2fr_1fr_0.8fr_1fr] gap-2 border-b border-violet-200/[0.08] pb-2 text-[10px] font-semibold tracking-wider text-violet-200/40">
                       <span>Date</span><span>Classroom</span><span>Matches</span><span>Low confidence</span>
                     </div>
                     <div className="divide-y divide-violet-200/[0.06]">
@@ -948,7 +950,7 @@ export default function OperationsPage() {
                     <div key={event.id} className="grid grid-cols-[1fr_auto] gap-2 rounded-lg border border-violet-200/[0.08] bg-violet-200/[0.025] px-3 py-2.5 sm:grid-cols-[1fr_0.8fr_0.8fr_auto] sm:items-center">
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold text-foreground" title={event.action.replaceAll(".", " ")}>{event.action.replaceAll(".", " ")}</p>
-                        <p className="mt-0.5 truncate text-[10px] text-violet-200/40" title={event.targetType}>{event.targetType}{event.targetId == null ? "" : ` · ${event.targetId}`}</p>
+                        <p className="mt-0.5 truncate text-[10px] text-violet-200/40" title={event.targetType}>{event.targetType}{event.targetId == null ? "" : ` — ${event.targetId}`}</p>
                       </div>
                       <span className="truncate text-[11px] text-violet-200/55" title={event.actorName || "System"}>{event.actorName || "System"}</span>
                       <span className="truncate text-[10px] text-violet-200/40">{formatTime(event.createdAt)}</span>
@@ -1008,7 +1010,7 @@ export default function OperationsPage() {
 function Metric({ icon: Icon, title, value, sub }: { icon: typeof Activity; title: string; value: string; sub?: string }) {
   return (
     <div className="gx-stat min-h-[76px] rounded-xl border border-violet-200/[0.08] bg-violet-200/[0.025] p-3" data-testid={`metric-${title.toLowerCase().replaceAll(" ", "-")}`}>
-      <p className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-violet-200/40"><Icon size={12} />{title}</p>
+      <p className="flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-violet-200/40"><Icon size={12} />{title}</p>
       <p className="mt-2 truncate text-sm font-semibold text-foreground" title={value}>{value}</p>
       {sub && <p className="mt-0.5 truncate text-[10px] text-violet-200/40" title={sub}>{sub}</p>}
     </div>
@@ -1028,7 +1030,7 @@ function ClearRecordControl({ title, detail, count, loading, disabled, onRefresh
     <div className="gx-glow-hover flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-300/10 bg-rose-300/[0.025] p-3">
       <div className="min-w-0">
         <p className="text-xs font-semibold text-foreground">{title}</p>
-        <p className="mt-0.5 text-[10px] text-violet-200/45">{detail} · {loading ? "Counting…" : `${count ?? "—"} records`}</p>
+        <p className="mt-0.5 text-[10px] text-violet-200/45">{detail} — {loading ? "Counting…" : `${count ?? "—"} records`}</p>
       </div>
       <div className="flex shrink-0 gap-2">
         <button type="button" className={actionClass} onClick={onRefresh} aria-label={`Refresh ${title} count`} disabled={loading || disabled}><RefreshCw size={13} /></button>
@@ -1049,7 +1051,7 @@ function ConsoleAction({ icon: Icon, title, action, disabled, onRun }: {
 }) {
   return (
     <button type="button" onClick={() => onRun(action)} disabled={disabled} className="gx-glow-hover group flex min-h-[66px] items-center gap-3 rounded-xl border border-violet-200/[0.09] bg-violet-200/[0.025] p-3 text-left transition-colors hover:border-violet-200/20 hover:bg-violet-200/[0.06] disabled:pointer-events-none disabled:opacity-45" data-testid={`button-console-${action}`}>
-      <span className="gx-accent-grad flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white shadow-[0_0_14px_rgba(139,92,246,0.35)]"><Icon size={16} /></span>
+      <span className="gx-accent-grad flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white shadow-[0_0_14px_rgba(139,146,160,0.35)]"><Icon size={16} /></span>
       <span className="min-w-0 flex-1">
         <span className="block text-xs font-semibold text-foreground">{title}</span>
         <span className="mt-0.5 block text-[10px] text-violet-200/40">{action === "restart-worker" ? "Service restart" : `Queue ${action.replaceAll("-", " ")}`}</span>
@@ -1091,7 +1093,7 @@ function GateCounter({ icon: Icon, title, value, sub, tone }: {
   const toneClass = tone === "violet" ? "text-violet-300" : tone === "emerald" ? "text-emerald-300" : "text-cyan-300";
   return (
     <div className="gx-stat min-h-[92px] rounded-xl border border-violet-200/[0.08] bg-violet-200/[0.025] p-3" data-testid={`metric-gate-${title.toLowerCase().replaceAll(" ", "-")}`}>
-      <p className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-violet-200/40"><Icon size={12} className={toneClass} />{title}</p>
+      <p className="flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-violet-200/40"><Icon size={12} className={toneClass} />{title}</p>
       <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-foreground">{value}</p>
       <p className="mt-0.5 truncate text-[10px] text-violet-200/40" title={sub}>{sub}</p>
     </div>
@@ -1111,14 +1113,14 @@ function GateAlertItem({ alert, onOpen }: { alert: GateAlertRow; onOpen: () => v
           {alert.alertType.replaceAll("_", " ")}
         </span>
         {alert.simulated && (
-          <span className="inline-flex items-center gap-1 rounded-md border border-amber-300/25 bg-amber-300/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-200">
+          <span className="inline-flex items-center gap-1 rounded-md border border-amber-300/25 bg-amber-300/10 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-amber-200">
             <FlaskConical size={10} />Demo
           </span>
         )}
         <span className="font-mono text-xs text-violet-200/70">{clockLabel(alert.windowStart, true)} – {clockLabel(alert.windowEnd, true)}</span>
       </span>
       <span className="flex items-center gap-3">
-        <span className="font-mono text-[11px] text-violet-200/55">camera {alert.cameraCount} · ultrasonic {alert.ultrasonicCount} · IR {alert.irCount}</span>
+        <span className="font-mono text-[11px] text-violet-200/55">camera {alert.cameraCount} — ultrasonic {alert.ultrasonicCount} — IR {alert.irCount}</span>
         {alert.resolved ? (
           <span className="inline-flex items-center gap-1 text-[10px] text-emerald-200/75"><Check size={12} />resolved</span>
         ) : (
@@ -1154,7 +1156,7 @@ function GateAlertDialog({ open, detail, loading, error, onRetry, canAdmin, note
             {detail ? `Window ${clockLabel(detail.windowStart, true)} – ${clockLabel(detail.windowEnd, true)}` : "Gate alert"}
           </DialogTitle>
           <DialogDescription className="text-violet-200/55">
-            {detail ? `${detail.alertType.replaceAll("_", " ")} on gate ${detail.gateId}${detail.simulated ? " · simulated demo data" : ""}` : "Sensor events recorded for this window."}
+            {detail ? `${detail.alertType.replaceAll("_", " ")} on gate ${detail.gateId}${detail.simulated ? " — simulated demo data" : ""}` : "Sensor events recorded for this window."}
           </DialogDescription>
         </DialogHeader>
         {error ? <ErrorNotice message="The alert detail could not be loaded." onRetry={onRetry} /> :
@@ -1164,15 +1166,15 @@ function GateAlertDialog({ open, detail, loading, error, onRetry, canAdmin, note
             <div className="mt-1 space-y-4">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <div className="rounded-lg border border-violet-200/15 bg-violet-200/[0.06] px-2.5 py-2 text-center">
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-violet-200/45">Camera</p>
+                  <p className="text-[10px] font-medium tracking-wider text-violet-200/45">Camera</p>
                   <p className="mt-0.5 font-mono text-lg font-semibold text-foreground">{detail.cameraCount}</p>
                 </div>
                 <div className="rounded-lg border border-emerald-300/15 bg-emerald-300/[0.05] px-2.5 py-2 text-center">
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-emerald-200/60">Ultrasonic</p>
+                  <p className="text-[10px] font-medium tracking-wider text-emerald-200/60">Ultrasonic</p>
                   <p className="mt-0.5 font-mono text-lg font-semibold text-emerald-200">{detail.ultrasonicCount}</p>
                 </div>
                 <div className="rounded-lg border border-cyan-300/15 bg-cyan-300/[0.05] px-2.5 py-2 text-center">
-                  <p className="text-[10px] font-medium uppercase tracking-wider text-cyan-300/60">IR beam</p>
+                  <p className="text-[10px] font-medium tracking-wider text-cyan-300/60">IR beam</p>
                   <p className="mt-0.5 font-mono text-lg font-semibold text-cyan-300">{detail.irCount}</p>
                 </div>
               </div>
@@ -1195,7 +1197,7 @@ function GateAlertDialog({ open, detail, loading, error, onRetry, canAdmin, note
                           {event.piDeviceId && <span className="truncate font-mono text-[10px] text-violet-200/35" title={event.piDeviceId}>{event.piDeviceId}</span>}
                         </span>
                         {event.simulated && (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-300/25 bg-amber-300/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-200">
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-amber-300/25 bg-amber-300/10 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-amber-200">
                             <FlaskConical size={10} />simulated
                           </span>
                         )}
@@ -1208,7 +1210,7 @@ function GateAlertDialog({ open, detail, loading, error, onRetry, canAdmin, note
               <p className="rounded-lg bg-violet-300/[0.06] px-3 py-2 text-xs leading-relaxed text-violet-200/70" data-testid="gate-alert-summary">{summarizeGateWindow(detail.cameraCount, events)}</p>
               {detail.resolved ? (
                 <p className="flex flex-wrap items-center gap-1.5 text-xs text-emerald-200/80">
-                  <CheckCircle2 size={14} />Resolved{detail.resolvedAt ? ` ${formatTime(detail.resolvedAt)}` : ""}{detail.resolveNote ? ` · ${detail.resolveNote}` : ""}
+                  <CheckCircle2 size={14} />Resolved{detail.resolvedAt ? ` ${formatTime(detail.resolvedAt)}` : ""}{detail.resolveNote ? ` — ${detail.resolveNote}` : ""}
                 </p>
               ) : canAdmin ? (
                 <div className="space-y-2 border-t border-violet-200/[0.08] pt-3">

@@ -559,7 +559,7 @@ export default function CameraNodePage() {
       case "switch_mode":
         if (value === "face" || value === "qr") {
           applyMode(value);
-          label = `Mode switched → ${value.toUpperCase()}${value === "qr" ? " · announcement playing" : ""}`;
+          label = `Mode switched → ${value.toUpperCase()}${value === "qr" ? " — announcement playing" : ""}`;
         }
         break;
       case "request_snapshot":
@@ -1121,7 +1121,7 @@ export default function CameraNodePage() {
           ? [{
               box: labelBox,
               title: match.name,
-              sub: `${(match.confidence * 100).toFixed(0)}%${match.committed ? " · MARKED" : " · ALREADY IN"}`,
+              sub: `${(match.confidence * 100).toFixed(0)}%${match.committed ? " — MARKED" : " — ALREADY IN"}`,
               tone: match.committed ? "green" : "amber",
             }]
           : [];
@@ -1368,7 +1368,7 @@ export default function CameraNodePage() {
               </div>
               <div>
                 <h1 className="text-xl font-bold tracking-tight">AttendX Gate Camera</h1>
-                <p className="text-sm text-foreground/45">Phone as gate camera node · Phase 7</p>
+                <p className="text-sm text-foreground/45">Phone as gate camera node — Phase 7</p>
               </div>
             </div>
 
@@ -1393,7 +1393,7 @@ export default function CameraNodePage() {
                 )}
 
                 <div className="mt-6">
-                  <label htmlFor="atx-pair-token" className="text-xs font-semibold uppercase tracking-wider text-foreground/40">
+                  <label htmlFor="atx-pair-token" className="text-xs font-semibold tracking-wider text-foreground/40">
                     Pairing token
                   </label>
                   <Input
@@ -1751,8 +1751,8 @@ export default function CameraNodePage() {
       {mode === "face" && faceFeed.length > 0 && (
         <div className="absolute bottom-44 left-3 z-20 w-64 sm:w-72">
           <div className={`max-h-40 overflow-y-auto rounded-2xl border border-white/10 bg-black/50 text-white backdrop-blur-md ${SCROLLBAR_CLASSES}`}>
-            <p className="sticky top-0 bg-black/70 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/40 backdrop-blur">
-              Recent matches · {committedCount} committed today
+            <p className="sticky top-0 bg-black/70 px-3 py-1.5 text-[10px] font-semibold tracking-wider text-white/40 backdrop-blur">
+              Recent matches — {committedCount} committed today
             </p>
             <ul className="divide-y divide-white/5">
               {faceFeed.map((item) => (

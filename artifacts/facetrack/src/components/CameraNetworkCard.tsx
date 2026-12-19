@@ -40,7 +40,7 @@ const accentBtn =
   "gx-btn-accent gx-gradient-pan gx-focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold text-white transition-all disabled:pointer-events-none disabled:opacity-45";
 const dangerBtn =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-rose-300/20 bg-rose-400/10 px-3.5 text-sm font-semibold text-rose-200 transition-colors hover:bg-rose-400/15 disabled:pointer-events-none disabled:opacity-45";
-const infoLabel = "text-[10px] font-semibold uppercase tracking-widest text-violet-200/45";
+const infoLabel = "text-[10px] font-semibold text-violet-200/45";
 const infoValue = "truncate text-xs font-medium text-foreground/85";
 
 /** Pulsing status dot — same pattern as SmsLogsPage, re-implemented locally. */
@@ -570,7 +570,7 @@ function DeviceCard({
               <dt className={infoLabel}>Stream</dt>
               <dd className={infoValue}>
                 {device.fps != null || device.resolution
-                  ? `${device.fps != null ? `${device.fps} fps` : "fps —"}${device.resolution ? ` · ${device.resolution}` : ""}`
+                  ? `${device.fps != null ? `${device.fps} fps` : "fps —"}${device.resolution ? ` — ${device.resolution}` : ""}`
                   : "Not reported"}
               </dd>
             </div>
@@ -837,7 +837,7 @@ export function CameraNetworkCard() {
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-violet-200/55">Camera fleet</p>
+            <p className="text-[11px] font-semibold text-violet-200/55">Camera fleet</p>
             <h2 className="mt-1 text-lg font-semibold tracking-[-0.02em] text-foreground">
               Camera Network
               <span className="ml-2 text-sm font-normal text-foreground/50">
@@ -982,7 +982,7 @@ export function CameraNetworkCard() {
                 aria-label={`Cameras assigned to ${group.label}`}
               >
                 <div className="mb-2.5 flex items-center gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-[0.15em] text-violet-200/55">
+                  <span className="text-[11px] font-semibold text-violet-200/55">
                     {group.label}
                   </span>
                   <span className="rounded-md bg-violet-200/[0.07] px-1.5 py-0.5 text-[10px] font-medium text-foreground/55">
@@ -1071,7 +1071,7 @@ export function CameraNetworkCard() {
                           {report.days.map((day) => (
                             <div
                               key={day.day}
-                              title={`${day.day}: ${Math.round(day.onlineSeconds / 3600)}h online · ${day.heartbeats} heartbeats`}
+                              title={`${day.day}: ${Math.round(day.onlineSeconds / 3600)}h online — ${day.heartbeats} heartbeats`}
                               className={`w-2.5 flex-1 rounded-sm ${
                                 day.onlineSeconds > 0 ? "bg-emerald-400/75" : "bg-slate-600/60"
                               }`}

@@ -213,7 +213,7 @@ export default function FraudSignalsPage() {
       <MeshBackground />
       <div className="relative z-10 space-y-5 max-w-6xl mx-auto pb-6">
         <div className="gx-page-header">
-          <SectionTitle className="gx-title-gradient" sub="PROXY-FRAUD SIGNALS · TRIAGE & DECIDE">FRAUD RADAR</SectionTitle>
+          <SectionTitle className="gx-title-gradient" sub="Proxy-fraud signals — triage & decide">Fraud radar</SectionTitle>
         </div>
 
         {/* ── Summary chips ─────────────────────────────── */}
@@ -240,7 +240,7 @@ export default function FraudSignalsPage() {
           {(summary?.openCritical ?? 0) > 0 && (
             <span
               className="min-h-11 inline-flex items-center gap-2 px-3.5 rounded-xl border border-red-500/50 bg-red-500/20 text-red-300 text-xs font-bold"
-              style={{ boxShadow: "0 0 18px rgba(239,68,68,0.25)" }}
+              style={{ boxShadow: "0 0 18px rgba(232,82,79,0.25)" }}
             >
               <ShieldAlert size={14} className="animate-pulse" />
               {summary!.openCritical} critical open
@@ -345,8 +345,8 @@ export default function FraudSignalsPage() {
                     <div
                       className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                       style={{
-                        background: sev === "critical" ? "rgba(239,68,68,0.10)" : "rgba(245,158,11,0.10)",
-                        border: `1px solid ${sev === "critical" ? "rgba(239,68,68,0.25)" : "rgba(245,158,11,0.25)"}`,
+                        background: sev === "critical" ? "rgba(232,82,79,0.10)" : "rgba(242,169,59,0.10)",
+                        border: `1px solid ${sev === "critical" ? "rgba(232,82,79,0.25)" : "rgba(242,169,59,0.25)"}`,
                       }}
                     >
                       <KindIcon size={17} className={sev === "critical" ? "text-red-400" : "text-amber-400"} />
@@ -363,7 +363,7 @@ export default function FraudSignalsPage() {
                         )}
                       </div>
                       <p className="text-[10px] text-foreground/30 mt-0.5">
-                        #{s.id} · {relTime(s.createdAt)}
+                        #{s.id} — {relTime(s.createdAt)}
                       </p>
                     </div>
                   </div>
@@ -376,7 +376,7 @@ export default function FraudSignalsPage() {
                   {/* score bar */}
                   <div className="mt-3">
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-[9px] uppercase tracking-widest text-foreground/30">Fraud score</span>
+                      <span className="text-[9px] text-foreground/30">Fraud score</span>
                     </div>
                     <ScoreBar score={s.score} severity={sev} />
                   </div>
@@ -427,7 +427,7 @@ export default function FraudSignalsPage() {
                   ) : (
                     (s.resolvedAt || s.resolveNote) && (
                       <p className="text-[10px] text-foreground/30 mt-3">
-                        {s.resolveNote ? `Note: ${s.resolveNote} · ` : ""}
+                        {s.resolveNote ? `Note: ${s.resolveNote} — ` : ""}
                         decided {relTime(s.resolvedAt)}
                       </p>
                     )
@@ -479,8 +479,8 @@ export default function FraudSignalsPage() {
               {decideTarget && (
                 <span className="block mt-2 text-foreground/50">
                   Signal #{decideTarget.signal.id}
-                  {decideTarget.signal.studentName ? ` · ${decideTarget.signal.studentName}` : ""}
-                  {" · "}
+                  {decideTarget.signal.studentName ? ` — ${decideTarget.signal.studentName}` : ""}
+                  {" — "}
                   {KIND_META[decideTarget.signal.kind]?.label ?? decideTarget.signal.kind}
                 </span>
               )}

@@ -60,7 +60,7 @@ export function ThemeToggle({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="min-w-44">
-        <DropdownMenuLabel className="flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+        <DropdownMenuLabel className="flex items-center gap-2 text-[10px] text-muted-foreground">
           <SunMoon className="h-3 w-3" aria-hidden="true" />
           Appearance
         </DropdownMenuLabel>

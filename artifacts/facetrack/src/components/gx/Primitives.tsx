@@ -37,7 +37,10 @@ export function GlowCard({
   );
 }
 
-/** Gradient wordmark treatment used for page titles and section headers. */
+/**
+ * Page and section titles — one grotesk face, solid ink, normal tracking.
+ * Sentence case; no tracked ALL-CAPS, no gradient fills, no Space Grotesk.
+ */
 export function SectionTitle({
   children,
   sub,
@@ -49,7 +52,7 @@ export function SectionTitle({
   sub?: ReactNode;
   right?: ReactNode;
   size?: "page" | "section";
-  /** Extra classes for the h1 — e.g. "gx-title-gradient" for domain accents. */
+  /** Extra classes for the h1 if a specific surface needs them. */
   className?: string;
 }) {
   return (
@@ -58,15 +61,14 @@ export function SectionTitle({
         <h1
           className={cn(
             size === "page"
-              ? "text-2xl sm:text-3xl font-black tracking-tight gx-gradient-text"
-              : "text-sm font-semibold uppercase tracking-widest gx-gradient-text",
+              ? "text-2xl sm:text-3xl font-bold tracking-tight text-foreground"
+              : "text-sm font-semibold tracking-normal text-foreground/85",
             className,
           )}
-          style={{ fontFamily: "'Orbitron', monospace" }}
         >
           {children}
         </h1>
-        {sub && <p className="text-xs text-white/30 mt-1 tracking-wide">{sub}</p>}
+        {sub && <p className="text-xs text-muted-foreground mt-1">{sub}</p>}
       </div>
       {right && <div className="flex items-center gap-2">{right}</div>}
     </div>
@@ -159,22 +161,21 @@ export function MeshBackground({ enabled = true }: { enabled?: boolean }) {
   return <div className="gx-mesh" aria-hidden="true" />;
 }
 
-/** Empty state with on-brand styling. */
+/** Empty state — quiet, neutral. */
 export function GlowEmpty({ icon, title, hint }: { icon: ReactNode; title: string; hint?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center py-12 text-white/25 text-center">
+    <div className="flex flex-col items-center justify-center py-12 text-muted-foreground/70 text-center">
       <div
-        className="w-14 h-14 rounded-2xl flex items-center justify-center mb-3"
+        className="w-14 h-14 rounded-xl flex items-center justify-center mb-3"
         style={{
-          background: "rgba(155,91,255,0.06)",
-          border: "1px solid rgba(155,91,255,0.14)",
-          boxShadow: "var(--gx-glow-outer)",
+          background: "hsl(var(--muted) / 0.6)",
+          border: "1px solid hsl(var(--border))",
         }}
       >
         {icon}
       </div>
-      <p className="text-sm text-white/45">{title}</p>
-      {hint && <p className="text-xs text-white/25 mt-1">{hint}</p>}
+      <p className="text-sm text-foreground/55">{title}</p>
+      {hint && <p className="text-xs text-muted-foreground/80 mt-1">{hint}</p>}
     </div>
   );
 }
@@ -184,9 +185,7 @@ export function GlowEmpty({ icon, title, hint }: { icon: ReactNode; title: strin
    ============================================================ */
 
 /**
- * Full-viewport aurora backdrop: layered radial gradient washes plus three
- * slowly drifting blurred blobs (violet / fuchsia / teal). Fixed and -z-10 so
- * it sits behind page content; respects prefers-reduced-motion via CSS.
+ * Primary CTA alias retained for call sites; renders the solid amber button.
  */
 export function AuroraBackground({
   enabled = true,
@@ -200,21 +199,15 @@ export function AuroraBackground({
     <div
       aria-hidden="true"
       className={cn(
-        "gx-aurora pointer-events-none fixed inset-0 -z-10 overflow-hidden",
+        "pointer-events-none fixed inset-0 -z-10 overflow-hidden",
         className,
       )}
-    >
-      <div className="gx-aurora-blob gx-aurora-blob-1" />
-      <div className="gx-aurora-blob gx-aurora-blob-2" />
-      <div className="gx-aurora-blob gx-aurora-blob-3" />
-    </div>
+    />
   );
 }
 
 /**
- * Primary CTA with an animated aurora gradient (violet → fuchsia → rose →
- * deep amber), a hover shine sweep and the refined gx focus ring. All
- * gradient stops keep ≥ 4.5:1 contrast with white text (WCAG AA).
+ * Primary CTA — solid signature amber, graphite text, quiet focus ring.
  * Accepts every native <button> prop; `loading` swaps content for a spinner.
  */
 export function GradientButton({
@@ -237,16 +230,14 @@ export function GradientButton({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       style={{
-        backgroundImage:
-          "linear-gradient(115deg, #7C3AED 0%, #C026D3 34%, #E11D48 66%, #B45309 100%)",
-        boxShadow:
-          "0 0 22px rgba(155, 91, 255, 0.35), 0 10px 30px rgba(192, 38, 211, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.22)",
+        backgroundColor: "rgb(242, 169, 59)",
+        boxShadow: "0 2px 8px rgba(0, 0, 0, 0.25)",
         ...style,
       }}
       className={cn(
-        "group gx-gradient-pan gx-focus-ring relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-xl px-6 py-3",
-        "text-sm font-semibold uppercase tracking-widest text-white",
-        "transition-[transform,filter,box-shadow] duration-200 hover:brightness-110 active:scale-[0.98]",
+        "gx-focus-ring relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-lg px-5 py-2.5",
+        "text-sm font-semibold text-[#0A0C10]",
+        "transition-[transform,filter,background-color] duration-200 hover:brightness-95 active:scale-[0.98]",
         "disabled:cursor-not-allowed disabled:opacity-70",
         className,
       )}
@@ -260,18 +251,12 @@ export function GradientButton({
       ) : (
         children
       )}
-      {/* shine sweep */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full"
-      />
     </button>
   );
 }
 
 /**
- * Glass surface with the aurora gradient border and a subtle top sheen.
- * Pair with `backdrop-blur-xl` (via className) for the full glassmorphism look.
+ * Glass surface - flat graphite panel + hairline border.
  */
 export function GradientCard({
   children,
@@ -288,11 +273,10 @@ export function GradientCard({
   return (
     <div
       className={cn(
-        "card-gradient-border rounded-2xl",
-        sheen && "gx-top-sheen",
+        "card-gradient-border rounded-xl",
         className,
       )}
-      style={{ boxShadow: glow ? "var(--gx-glow-aurora)" : undefined, ...style }}
+      style={{ boxShadow: "var(--gx-glow-outer)", ...style }}
       {...rest}
     >
       {children}

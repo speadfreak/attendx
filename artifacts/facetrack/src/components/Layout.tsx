@@ -139,7 +139,7 @@ export function LiveBadge() {
   };
   const t = tone[status];
   return (
-    <span className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-foreground/5 border border-foreground/10 text-[9px] font-mono text-muted-foreground tracking-widest">
+    <span className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-foreground/5 border border-foreground/10 text-[9px] font-mono text-muted-foreground">
       <span className={`st-dot ${t.cls} ${status === "live" ? "animate-pulse" : ""}`} />
       {t.label}
     </span>
@@ -200,11 +200,11 @@ function InstallAppButton() {
         void deferredPrompt.prompt();
         setDeferredPrompt(null);
       }}
-      className="inline-flex items-center gap-1.5 px-3 py-2 min-h-11 rounded-full text-[10px] font-mono tracking-widest text-purple-300 bg-purple-500/10 border border-purple-500/25 hover:bg-purple-500/20 transition-colors"
+      className="inline-flex items-center gap-1.5 px-3 py-2 min-h-11 rounded-full text-[10px] font-mono text-purple-300 bg-purple-500/10 border border-purple-500/25 hover:bg-purple-500/20 transition-colors"
       title="Install AttendX as an app"
     >
       <Download size={11} />
-      INSTALL APP
+      Install app
     </button>
   );
 }
@@ -225,7 +225,7 @@ function FraudNavBadge({ compact = false }: { compact?: boolean }) {
       <span
         className="absolute -top-1 -right-1 z-20 flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full text-[9px] font-mono font-bold leading-none text-red-700 dark:text-red-100"
         style={{
-          background: "linear-gradient(135deg, rgba(248,113,113,0.38), rgba(239,68,68,0.28))",
+          background: "linear-gradient(135deg, rgba(248,113,113,0.38), rgba(232,82,79,0.28))",
           border: "1px solid rgba(248,113,113,0.6)",
           boxShadow: "0 0 10px rgba(248,113,113,0.5)",
         }}
@@ -333,7 +333,7 @@ export function Layout({ children }: { children: ReactNode }) {
       });
 
       gsap.to(logoImgRef.current, {
-        filter: "drop-shadow(0 0 12px rgba(155,91,255,0.9)) drop-shadow(0 0 4px rgba(155,91,255,1))",
+        filter: "drop-shadow(0 0 12px rgba(139,146,160,0.9)) drop-shadow(0 0 4px rgba(139,146,160,1))",
         duration: 2, yoyo: true, repeat: -1, ease: "sine.inOut",
       });
     }, sidebarRef);
@@ -381,13 +381,13 @@ export function Layout({ children }: { children: ReactNode }) {
               <div aria-hidden="true" className="flex justify-center pb-1.5">
                 <div
                   className="w-7 h-px rounded-full"
-                  style={{ background: "linear-gradient(90deg, transparent, rgba(155,91,255,0.4), transparent)" }}
+                  style={{ background: "linear-gradient(90deg, transparent, rgba(139,146,160,0.4), transparent)" }}
                 />
               </div>
             ) : (
               <div
                 aria-hidden="true"
-                className="px-2 pt-0.5 pb-1.5 text-[9px] font-mono font-semibold uppercase tracking-[0.22em] text-muted-foreground/60 select-none"
+                className="px-2 pt-0.5 pb-1.5 text-[9px] font-mono font-semibold text-muted-foreground/60 select-none"
               >
                 {group.label}
               </div>
@@ -435,7 +435,7 @@ export function Layout({ children }: { children: ReactNode }) {
                           {isActive && (
                             <span
                               className="absolute bottom-1 right-1 w-1 h-1 rounded-full bg-purple-400"
-                              style={{ boxShadow: "0 0 5px #a855f7" }}
+                              style={{ boxShadow: "0 0 5px #8B92A0" }}
                             />
                           )}
                         </>
@@ -450,7 +450,7 @@ export function Layout({ children }: { children: ReactNode }) {
                             <div className="ml-auto flex items-center gap-1.5">
                               {item.badge === "fraud" && <FraudNavBadge />}
                               {isActive && (
-                                <div className="w-1 h-1 rounded-full bg-purple-400" style={{ boxShadow: "0 0 4px #a855f7" }} />
+                                <div className="w-1 h-1 rounded-full bg-purple-400" style={{ boxShadow: "0 0 4px #8B92A0" }} />
                               )}
                             </div>
                           )}
@@ -527,7 +527,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 src="/attendx-emblem.png"
                 alt="AttendX emblem"
                 className="relative w-9 h-9 rounded-xl object-cover"
-                style={{ filter: "drop-shadow(0 0 8px rgba(155,91,255,0.7))" }}
+                style={{ filter: "drop-shadow(0 0 8px rgba(139,146,160,0.7))" }}
               />
             </div>
             <AnimatePresence initial={false} mode="popLayout">
@@ -535,11 +535,11 @@ export function Layout({ children }: { children: ReactNode }) {
                 <motion.div key="brand-title" {...railLabelMotion} className="min-w-0">
                   <h1
                     className="text-base font-black text-foreground leading-none tracking-wider"
-                    style={{ fontFamily: "'Orbitron', monospace" }}
+                    style={{ fontFamily: "'Space Grotesk', monospace" }}
                   >
                     ATTEND<span className="text-gradient">X</span>
                   </h1>
-                  <p className="text-[9px] text-purple-500/70 dark:text-purple-400/50 tracking-widest mt-0.5">COMMAND CENTER</p>
+                  <p className="text-[9px] text-purple-500/70 dark:text-purple-400/50 mt-0.5">Command center</p>
                 </motion.div>
               )}
             </AnimatePresence>
@@ -552,7 +552,7 @@ export function Layout({ children }: { children: ReactNode }) {
               className={`h-11 w-11 shrink-0 grid place-items-center rounded-lg text-muted-foreground hover:text-purple-500 dark:hover:text-purple-300 hover:bg-purple-500/10 active:scale-95 transition gx-glow-hover ${
                 collapsed ? "" : "ml-auto"
               }`}
-              style={{ border: "1px solid rgba(155,91,255,0.14)" }}
+              style={{ border: "1px solid rgba(139,146,160,0.14)" }}
             >
               {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
             </button>
@@ -570,7 +570,7 @@ export function Layout({ children }: { children: ReactNode }) {
             className={`gx-glow-hover flex items-center rounded-lg text-xs text-muted-foreground hover:text-purple-500 dark:hover:text-purple-300 hover:bg-purple-500/8 transition-colors ${
               collapsed ? "h-11 w-11 mx-auto justify-center" : "w-full gap-2 px-3 py-2"
             }`}
-            style={{ border: "1px dashed rgba(155,91,255,0.18)" }}
+            style={{ border: "1px dashed rgba(139,146,160,0.18)" }}
           >
             <Search size={13} className="shrink-0" />
             <AnimatePresence initial={false} mode="popLayout">
@@ -593,9 +593,9 @@ export function Layout({ children }: { children: ReactNode }) {
               <div
                 className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold border shrink-0 text-white"
                 style={{
-                  background: "linear-gradient(135deg, #7C3AED, #9B5BFF)",
-                  borderColor: "rgba(155,91,255,0.3)",
-                  boxShadow: "0 0 10px rgba(124,58,237,0.4)"
+                  background: "linear-gradient(135deg, #565D69, #8B92A0)",
+                  borderColor: "rgba(139,146,160,0.3)",
+                  boxShadow: "0 0 10px rgba(139,146,160,0.4)"
                 }}
               >
                 {admin?.name?.charAt(0) || "A"}
@@ -618,9 +618,9 @@ export function Layout({ children }: { children: ReactNode }) {
                   <div
                     className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold border shrink-0"
                     style={{
-                      background: "linear-gradient(135deg, #7C3AED, #9B5BFF)",
-                      borderColor: "rgba(155,91,255,0.3)",
-                      boxShadow: "0 0 10px rgba(124,58,237,0.4)"
+                      background: "linear-gradient(135deg, #565D69, #8B92A0)",
+                      borderColor: "rgba(139,146,160,0.3)",
+                      boxShadow: "0 0 10px rgba(139,146,160,0.4)"
                     }}
                   >
                     {admin?.name?.charAt(0) || "A"}
@@ -641,7 +641,7 @@ export function Layout({ children }: { children: ReactNode }) {
               </div>
               <div className="flex items-center justify-between">
                 <RoleBadge role={admin?.role} />
-                <div className="text-[9px] text-foreground/25 tracking-widest">BY JOSEPH JAMES</div>
+                <div className="text-[9px] text-foreground/25">By joseph james</div>
               </div>
             </>
           )}
@@ -664,8 +664,8 @@ export function Layout({ children }: { children: ReactNode }) {
       >
         <div className="p-4 flex items-center justify-between border-b border-foreground/10">
           <div className="flex items-center gap-2">
-            <img src="/attendx-emblem.png" alt="AttendX emblem" className="w-7 h-7 rounded-lg object-cover" style={{ filter: "drop-shadow(0 0 6px rgba(155,91,255,0.6))" }} />
-            <h1 className="font-black text-foreground tracking-wider text-sm" style={{ fontFamily: "'Orbitron', monospace" }}>
+            <img src="/attendx-emblem.png" alt="AttendX emblem" className="w-7 h-7 rounded-lg object-cover" style={{ filter: "drop-shadow(0 0 6px rgba(139,146,160,0.6))" }} />
+            <h1 className="font-black text-foreground tracking-wider text-sm" style={{ fontFamily: "'Space Grotesk', monospace" }}>
               ATTEND<span className="text-gradient">X</span>
             </h1>
           </div>
@@ -676,7 +676,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <NavLinks onNavigate={() => setMobileOpen(false)} />
         <div className="p-4 border-t border-foreground/10">
           <div className="flex items-center gap-2.5 mb-2">
-            <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0 text-white" style={{ background: "linear-gradient(135deg, #7C3AED, #9B5BFF)" }}>
+            <div className="w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold shrink-0 text-white" style={{ background: "linear-gradient(135deg, #565D69, #8B92A0)" }}>
               {admin?.name?.charAt(0) || "A"}
             </div>
             <div className="flex-1 overflow-hidden">
@@ -698,7 +698,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <button
             onClick={() => openCommandPalette()}
             className="gx-glow-hover flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground/70 hover:bg-purple-500/8 transition-colors w-72"
-            style={{ border: "1px solid rgba(155,91,255,0.12)", background: "hsl(var(--card) / 0.5)" }}
+            style={{ border: "1px solid rgba(139,146,160,0.12)", background: "hsl(var(--card) / 0.5)" }}
           >
             <Search size={13} />
             Search students, actions, pages…
@@ -724,8 +724,8 @@ export function Layout({ children }: { children: ReactNode }) {
             <Button variant="ghost" size="icon" onClick={() => setMobileOpen(true)} className="text-muted-foreground -ml-2 h-8 w-8">
               <Menu size={18} />
             </Button>
-            <img src="/attendx-emblem.png" alt="AttendX emblem" className="w-6 h-6 rounded-md object-cover" style={{ filter: "drop-shadow(0 0 4px rgba(155,91,255,0.6))" }} />
-            <span className="font-black text-sm text-foreground tracking-wider" style={{ fontFamily: "'Orbitron', monospace" }}>
+            <img src="/attendx-emblem.png" alt="AttendX emblem" className="w-6 h-6 rounded-md object-cover" style={{ filter: "drop-shadow(0 0 4px rgba(139,146,160,0.6))" }} />
+            <span className="font-black text-sm text-foreground tracking-wider" style={{ fontFamily: "'Space Grotesk', monospace" }}>
               ATTEND<span className="text-gradient">X</span>
             </span>
           </div>

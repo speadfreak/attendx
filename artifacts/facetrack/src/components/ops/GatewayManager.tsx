@@ -82,7 +82,7 @@ function ProviderCard({ name, state, detail, icon }: { name: string; state: "liv
     <div className="rounded-xl border border-violet-200/[0.09] bg-violet-200/[0.025] p-3.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">{icon}{name}</div>
-        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${chip}`}>
+        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide ${chip}`}>
           {state === "live" ? "LIVE" : state === "warn" ? "PARTIAL" : "OFF"}
         </span>
       </div>
@@ -152,7 +152,7 @@ export function GatewayManager() {
     <article className="gx-panel rounded-2xl p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.15em] text-violet-200/55">Notification backbone</p>
+          <p className="text-[11px] font-semibold text-violet-200/55">Notification backbone</p>
           <h2 className="mt-0.5 text-lg font-semibold text-foreground">Gateway Manager</h2>
           <p className="mt-1 max-w-xl text-sm text-violet-200/60">Every parent SMS leaves through one of these gateways. Configure TextBee without touching server env vars — the key is stored server-side and never shown in full again.</p>
         </div>
@@ -179,7 +179,7 @@ export function GatewayManager() {
               name="TextBee"
               state={tb?.enabled ? "live" : "off"}
               detail={tb?.enabled
-                ? `Android-SIM gateway · key ${tb.apiKeyMasked ?? "?"} (${tb.source}) · device ${tb.deviceId ?? "auto-pick"}`
+                ? `Android-SIM gateway — key ${tb.apiKeyMasked ?? "?"} (${tb.source}) — device ${tb.deviceId ?? "auto-pick"}`
                 : "Not configured — the school's own Android phone sends over the local SIM (recommended for Ethiopia)."}
               icon={<Smartphone size={15} className="text-violet-200" />}
             />
@@ -187,7 +187,7 @@ export function GatewayManager() {
               name="AfroMessage"
               state={data.afro.enabled ? "live" : "off"}
               detail={data.afro.enabled
-                ? `Ethiopia-native corridor · id ${data.afro.identifierMasked ?? "?"} · sender ${data.afro.senderName ?? "default short code"}`
+                ? `Ethiopia-native corridor — id ${data.afro.identifierMasked ?? "?"} — sender ${data.afro.senderName ?? "default short code"}`
                 : "Not configured (AFROMESSAGE_TOKEN env)."}
               icon={<MessageSquare size={15} className="text-violet-200" />}
             />
@@ -195,7 +195,7 @@ export function GatewayManager() {
               name="Twilio"
               state={data.twilio.enabled ? (data.twilio.hasMessagingService || data.twilio.hasFromNumber ? "live" : "warn") : "off"}
               detail={data.twilio.enabled
-                ? `channel ${data.twilio.channelMode} · ${data.twilio.hasMessagingService ? "messaging service" : data.twilio.hasFromNumber ? "from number" : "NO SENDER SET"}${data.twilio.whatsappOptIn ? " · WhatsApp opt-in" : ""}`
+                ? `channel ${data.twilio.channelMode} — ${data.twilio.hasMessagingService ? "messaging service" : data.twilio.hasFromNumber ? "from number" : "NO SENDER SET"}${data.twilio.whatsappOptIn ? " — WhatsApp opt-in" : ""}`
                 : "Not configured (env credentials)."}
               icon={<Zap size={15} className="text-violet-200" />}
             />
@@ -210,7 +210,7 @@ export function GatewayManager() {
           {/* Preferred provider */}
           <div className="mt-4 flex flex-wrap items-end gap-3 rounded-xl border border-violet-200/[0.09] bg-violet-200/[0.025] p-3.5">
             <div className="min-w-48 flex-1">
-              <label htmlFor="preferred-provider" className="text-[11px] font-semibold uppercase tracking-[0.15em] text-violet-200/55">Preferred gateway</label>
+              <label htmlFor="preferred-provider" className="text-[11px] font-semibold text-violet-200/55">Preferred gateway</label>
               <select
                 id="preferred-provider"
                 value={data.preferredProvider ?? "auto"}
@@ -235,19 +235,19 @@ export function GatewayManager() {
               <p className="flex items-center gap-2 text-sm font-semibold text-foreground"><KeyRound size={15} className="text-violet-200" />TextBee credentials</p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <label htmlFor="tb-api-key" className="text-[11px] font-semibold uppercase tracking-[0.15em] text-violet-200/55">API key {tb?.apiKeyMasked ? `· stored ${tb.apiKeyMasked}` : "· not stored"}</label>
+                  <label htmlFor="tb-api-key" className="text-[11px] font-semibold text-violet-200/55">API key {tb?.apiKeyMasked ? `· stored ${tb.apiKeyMasked}` : "· not stored"}</label>
                   <input id="tb-api-key" type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder={tb?.apiKeyMasked ? "paste a new key to replace" : "paste from textbee.dev → API Keys"} className={`${inputCls} mt-1.5 font-mono`} autoComplete="off" />
                 </div>
                 <div>
-                  <label htmlFor="tb-device-id" className="text-[11px] font-semibold uppercase tracking-[0.15em] text-violet-200/55">Device ID (optional)</label>
+                  <label htmlFor="tb-device-id" className="text-[11px] font-semibold text-violet-200/55">Device ID (optional)</label>
                   <input id="tb-device-id" value={deviceId} onChange={(e) => setDeviceId(e.target.value)} placeholder="auto-pick when empty" className={`${inputCls} mt-1.5 font-mono`} />
                 </div>
                 <div>
-                  <label htmlFor="tb-sim-id" className="text-[11px] font-semibold uppercase tracking-[0.15em] text-violet-200/55">SIM subscription (optional)</label>
+                  <label htmlFor="tb-sim-id" className="text-[11px] font-semibold text-violet-200/55">SIM subscription (optional)</label>
                   <input id="tb-sim-id" value={simId} onChange={(e) => setSimId(e.target.value)} placeholder="e.g. 2" className={`${inputCls} mt-1.5 font-mono`} inputMode="numeric" />
                 </div>
                 <div className="sm:col-span-2">
-                  <label htmlFor="tb-base-url" className="text-[11px] font-semibold uppercase tracking-[0.15em] text-violet-200/55">Base URL</label>
+                  <label htmlFor="tb-base-url" className="text-[11px] font-semibold text-violet-200/55">Base URL</label>
                   <input id="tb-base-url" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://api.textbee.dev/api/v1" className={`${inputCls} mt-1.5 font-mono`} />
                 </div>
               </div>
@@ -264,7 +264,7 @@ export function GatewayManager() {
                 <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-violet-200/50">
                   {tb.webhookSecretConfigured ? <CheckCircle2 size={13} className="text-emerald-300" /> : <XCircle size={13} className="text-amber-300" />}
                   Delivery webhook <code className="rounded bg-violet-200/[0.07] px-1.5 py-0.5 font-mono text-[10px] text-violet-200/80">{tb.webhookUrl}</code>
-                  {tb.webhookSecretConfigured ? "signed · secret stored" : "no signing secret yet — send one message to auto-register"}
+                  {tb.webhookSecretConfigured ? "signed — secret stored" : "no signing secret yet — send one message to auto-register"}
                 </p>
               )}
             </div>
@@ -274,16 +274,16 @@ export function GatewayManager() {
               <p className="text-sm font-semibold text-foreground">Gateway phones</p>
               {tb?.devicesError ? (
                 <p className="mt-2 text-xs text-amber-300">{tb.devicesError}</p>
-              ) : !tb || tb.devices.length === 0 ? (
+              ) : !tb || (tb.devices ?? []).length === 0 ? (
                 <p className="mt-2 text-xs text-violet-200/50">{tb?.enabled ? "No devices registered on this TextBee account yet." : "Configure the API key to see the school's gateway phones."}</p>
               ) : (
                 <div className="mt-2 space-y-2">
-                  {tb.devices.map((d) => {
+                  {(tb.devices ?? []).map((d) => {
                     const fresh = d.lastHeartbeat && Date.now() - new Date(d.lastHeartbeat).getTime() < 5 * 60 * 1000;
                     return (
                       <div key={d.id} className={`rounded-lg border px-3 py-2.5 ${d.enabled ? "border-violet-200/[0.09] bg-violet-200/[0.02]" : "border-amber-300/20 bg-amber-300/[0.04]"}`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="text-sm font-medium text-foreground">{d.name ?? d.id.slice(0, 8)} {d.isDefault && <span className="ml-1 rounded bg-violet-200/10 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-violet-200/70">default</span>}</p>
+                          <p className="text-sm font-medium text-foreground">{d.name ?? d.id.slice(0, 8)} {d.isDefault && <span className="ml-1 rounded bg-violet-200/10 px-1.5 py-0.5 text-[9px] tracking-wide text-violet-200/70">default</span>}</p>
                           <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${d.enabled ? "bg-emerald-300/10 text-emerald-200" : "bg-amber-300/10 text-amber-200"}`}>{d.enabled ? "ENABLED" : "DISABLED"}</span>
                         </div>
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10.5px] text-violet-200/60">
@@ -295,7 +295,7 @@ export function GatewayManager() {
                             </span>
                           )}
                           {d.networkType && <span className="inline-flex items-center gap-1"><SignalHigh size={11} />{d.networkType}</span>}
-                          {d.simCarriers.filter(Boolean).length > 0 && <span>{d.simCarriers.filter(Boolean).join(" / ")}</span>}
+                          {(d.simCarriers ?? []).filter(Boolean).length > 0 && <span>{(d.simCarriers ?? []).filter(Boolean).join(" / ")}</span>}
                           {d.model && <span>{d.brand ?? ""} {d.model}</span>}
                           {d.sentCount != null && <span>{d.sentCount} sent</span>}
                         </div>

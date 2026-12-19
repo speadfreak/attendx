@@ -154,7 +154,7 @@ export default function LoginPage() {
         >
           <motion.p
             variants={heroItem}
-            className="inline-flex items-center gap-2.5 self-start rounded-full border border-fuchsia-400/20 bg-fuchsia-400/[0.06] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.24em] text-fuchsia-200/80"
+            className="inline-flex items-center gap-2.5 self-start rounded-full border border-fuchsia-400/20 bg-fuchsia-400/[0.06] px-3.5 py-1.5 text-[10px] font-semibold text-fuchsia-200/80"
           >
             <span className="relative flex h-1.5 w-1.5" aria-hidden="true">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-60 motion-reduce:hidden" />
@@ -194,7 +194,7 @@ export default function LoginPage() {
                 className="pointer-events-none absolute inset-0"
                 style={{
                   background:
-                    "linear-gradient(120deg, rgba(155,91,255,0.16), rgba(232,66,176,0.10) 45%, rgba(45,212,191,0.12))",
+                    "linear-gradient(120deg, rgba(139,146,160,0.16), rgba(139,146,160,0.10) 45%, rgba(139,146,160,0.12))",
                 }}
               />
               <div className="pointer-events-none absolute inset-x-0 top-0 h-40 overflow-hidden">
@@ -203,8 +203,8 @@ export default function LoginPage() {
               <div className="absolute bottom-4 left-5 right-5 flex items-end justify-between gap-4">
                 <div>
                   <p className="counter-num text-lg font-bold tracking-wide text-white">AttendX Command Center</p>
-                  <p className="mt-0.5 text-[11px] uppercase tracking-[0.18em] text-white/55">
-                    Real-time recognition · Addis Ababa
+                  <p className="mt-0.5 text-[11px] text-white/55">
+                    Real-time recognition — Addis Ababa
                   </p>
                 </div>
                 <span className="st-badge st-badge-purple">AI Live</span>
@@ -248,10 +248,10 @@ export default function LoginPage() {
             </motion.div>
 
             <motion.div variants={heroItem} className="mb-7 text-center">
-              <h2 className="counter-num text-5xl font-black tracking-[0.05em] text-foreground">
+              <h2 className="counter-num text-5xl font-black text-foreground">
                 ATTEND<span className="text-gradient">X</span>
               </h2>
-              <p className="mt-2 text-[10px] uppercase tracking-[0.3em] text-violet-200/60">
+              <p className="mt-2 text-[10px] text-violet-200/60">
                 Intelligent Attendance Command Center
               </p>
               <div className="gx-hairline mx-auto mt-4 w-3/4" />
@@ -283,7 +283,7 @@ export default function LoginPage() {
                   >
                     <form onSubmit={handleSubmit} className="space-y-5 p-7 sm:p-8" aria-busy={busy}>
                       <div className="group space-y-2">
-                        <Label htmlFor="email" className="text-[11px] font-medium uppercase tracking-[0.16em] text-violet-200/70 transition-colors group-focus-within:text-fuchsia-200/90">
+                        <Label htmlFor="email" className="text-[11px] font-medium text-violet-200/70 transition-colors group-focus-within:text-fuchsia-200/90">
                           Identity
                         </Label>
                         <div className="relative">
@@ -301,7 +301,7 @@ export default function LoginPage() {
                       </div>
 
                       <div className="group space-y-2">
-                        <Label htmlFor="password" className="text-[11px] font-medium uppercase tracking-[0.16em] text-violet-200/70 transition-colors group-focus-within:text-fuchsia-200/90">
+                        <Label htmlFor="password" className="text-[11px] font-medium text-violet-200/70 transition-colors group-focus-within:text-fuchsia-200/90">
                           Authorization Key
                         </Label>
                         <div className="relative">
@@ -352,8 +352,8 @@ export default function LoginPage() {
               </motion.div>
             </motion.div>
 
-            <motion.p variants={item} className="mt-7 text-center text-[10px] uppercase tracking-[0.22em] text-foreground/35">
-              Developed by Joseph James · Addis Ababa, Ethiopia
+            <motion.p variants={item} className="mt-7 text-center text-[10px] text-foreground/35">
+              Developed by Joseph James — Addis Ababa, Ethiopia
             </motion.p>
           </motion.div>
         </div>

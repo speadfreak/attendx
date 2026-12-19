@@ -19,7 +19,7 @@ const PLOT_BLACKLIST = new Set([
   "code", "type", "heartbeat", "relay", "pong", "led",
 ]);
 
-const SERIES_COLORS = ["#34d399", "#a78bfa", "#fbbf24", "#22d3ee"];
+const SERIES_COLORS = ["#4ADE80", "#8B92A0", "#F2A93B", "#8B92A0"];
 
 export interface PlotState {
   /** Insertion-ordered series names (≤ MAX_PLOT_SERIES). */

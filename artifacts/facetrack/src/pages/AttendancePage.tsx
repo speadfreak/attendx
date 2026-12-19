@@ -252,7 +252,7 @@ function CameraTile({
             labels.push({
               box: labeled,
               title: r.studentName ?? "MATCH",
-              sub: `${((r.confidence ?? 0) * 100).toFixed(0)}%${r.expectedSeat ? ` · seat ${r.expectedSeat}` : ""}${r.alreadyMarked ? " · ALREADY IN" : r.sentToReview ? " · REVIEW" : ""}`,
+              sub: `${((r.confidence ?? 0) * 100).toFixed(0)}%${r.expectedSeat ? ` — seat ${r.expectedSeat}` : ""}${r.alreadyMarked ? " — ALREADY IN" : r.sentToReview ? " — REVIEW" : ""}`,
               tone,
             });
           } else {
@@ -291,7 +291,7 @@ function CameraTile({
         {!ready && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/90">
             <Loader2 className="w-6 h-6 animate-spin text-purple-400" />
-            <p className="text-[10px] text-white/40">{deviceLabel} · starting…</p>
+            <p className="text-[10px] text-white/40">{deviceLabel} — starting…</p>
           </div>
         )}
         {ready && (
@@ -328,11 +328,11 @@ function CameraTile({
                 aria-live="polite"
               >
                 {liveState === "matched" ? (
-                  <><ScanFace size={10} className="text-emerald-300" /><span className="text-[9px] font-mono text-emerald-200">FACE LOCKED · {facesInView} in view</span></>
+                  <><ScanFace size={10} className="text-emerald-300" /><span className="text-[9px] font-mono text-emerald-200">FACE LOCKED — {facesInView} in view</span></>
                 ) : liveState === "scanning" ? (
-                  <><Activity size={10} className="text-violet-300 animate-pulse" /><span className="text-[9px] font-mono text-violet-200">SCANNING · {facesInView} in view</span></>
+                  <><Activity size={10} className="text-violet-300 animate-pulse" /><span className="text-[9px] font-mono text-violet-200">SCANNING — {facesInView} in view</span></>
                 ) : (
-                  <><XCircle size={10} className="text-white/50" /><span className="text-[9px] font-mono text-white/60">NO FACE DETECTED</span></>
+                  <><XCircle size={10} className="text-white/50" /><span className="text-[9px] font-mono text-white/60">No face detected</span></>
                 )}
               </div>
             )}
@@ -343,13 +343,13 @@ function CameraTile({
             <div
               className="rounded-lg px-2.5 py-1.5 text-[10px] font-medium backdrop-blur-sm"
               style={{
-                background: frameStat.last.sentToReview ? "rgba(245,158,11,0.15)" : (frameStat.last.confidence ?? 0) >= 0.72 ? "rgba(34,197,94,0.15)" : "rgba(239,68,68,0.15)",
+                background: frameStat.last.sentToReview ? "rgba(242,169,59,0.15)" : (frameStat.last.confidence ?? 0) >= 0.72 ? "rgba(34,197,94,0.15)" : "rgba(232,82,79,0.15)",
                 border: "1px solid rgba(255,255,255,0.08)",
               }}
             >
               <span className="text-white/85">{frameStat.last.studentName ?? "—"} </span>
               {frameStat.last.confidence != null && (
-                <span className="font-mono" style={{ color: frameStat.last.confidence >= 0.72 ? "rgb(74,222,128)" : "rgb(251,191,36)" }}>
+                <span className="font-mono" style={{ color: frameStat.last.confidence >= 0.72 ? "rgb(74,222,128)" : "rgb(242,169,59)" }}>
                   {(frameStat.last.confidence * 100).toFixed(0)}%
                 </span>
               )}
@@ -384,8 +384,8 @@ function GateNodesStrip() {
       <div className="flex items-center justify-between mb-2">
         <div className="flex items-center gap-2">
           <StatusDot tone={onlineCount > 0 ? "green" : "red"} pulse={onlineCount > 0} />
-          <span className="text-[10px] uppercase tracking-widest text-foreground/40">
-            gate camera nodes · <span className="text-emerald-400">{onlineCount}/{nodes.length} live</span>
+          <span className="text-[10px] text-foreground/40">
+            gate camera nodes — <span className="text-emerald-400">{onlineCount}/{nodes.length} live</span>
           </span>
         </div>
         <span
@@ -458,7 +458,7 @@ function LiveEventTicker() {
             >
               {icon}
               <span className="font-mono text-foreground/40">{format(new Date(ev.at), "HH:mm:ss")}</span>
-              <span className="text-foreground/60 truncate">{ev.type}{name ? ` · ${name}` : ""}{status ? ` (${status})` : ""}</span>
+              <span className="text-foreground/60 truncate">{ev.type}{name ? ` — ${name}` : ""}{status ? ` (${status})` : ""}</span>
             </motion.div>
           );
         })}
@@ -680,10 +680,10 @@ export default function AttendancePage() {
   const totalFrames = Object.values(gridStat).reduce((acc, s) => acc + s.frames, 0);
 
   const modelStatusBadge = () => {
-    if (modelStatus === "ready") return <span className="text-[10px] st-green flex items-center gap-1"><Brain className="w-3 h-3" /> AI READY</span>;
+    if (modelStatus === "ready") return <span className="text-[10px] st-green flex items-center gap-1"><Brain className="w-3 h-3" />AI ready</span>;
     if (modelStatus === "loading") return <span className="text-[10px] st-amber flex items-center gap-1 animate-pulse"><Loader2 className="w-3 h-3 animate-spin" /> LOADING AI…</span>;
-    if (modelStatus === "error") return <span className="text-[10px] st-red flex items-center gap-1"><XCircle className="w-3 h-3" /> AI ERROR</span>;
-    return <span className="text-[10px] text-foreground/40 flex items-center gap-1"><Brain className="w-3 h-3" /> AI IDLE</span>;
+    if (modelStatus === "error") return <span className="text-[10px] st-red flex items-center gap-1"><XCircle className="w-3 h-3" />AI error</span>;
+    return <span className="text-[10px] text-foreground/40 flex items-center gap-1"><Brain className="w-3 h-3" />AI idle</span>;
   };
 
   return (
@@ -691,8 +691,8 @@ export default function AttendancePage() {
       <MeshBackground />
       <div className="relative z-10 space-y-4">
         <div className="gx-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <SectionTitle className="gx-title-gradient" sub="REALTIME AI FACE + QR ATTENDANCE · LIVE NODE SYNC">
-            ACTIVE SCAN
+          <SectionTitle className="gx-title-gradient" sub="REALTIME AI FACE + QR ATTENDANCE — LIVE NODE SYNC">
+            Active scan
           </SectionTitle>
           <div className="flex items-center gap-2 w-full sm:w-56">
             <select
@@ -758,7 +758,7 @@ export default function AttendancePage() {
                 {/* camera controls */}
                 <GlowCard variant="gradient" className="p-3 flex flex-wrap items-center gap-2">
                   <Layers size={13} className="text-purple-400" />
-                  <span className="text-[10px] uppercase tracking-widest text-foreground/35">cameras</span>
+                  <span className="text-[10px] text-foreground/35">cameras</span>
                   <button
                     onClick={() => { primeAudio(); toggleCam("default"); }}
                     className={`st-badge ${activeCams.includes("default") ? "st-badge-purple" : "st-badge-slate"}`}
@@ -798,7 +798,7 @@ export default function AttendancePage() {
                       onClick={() => setAutoMode(false)}
                       className={`st-badge ${!autoMode ? "st-badge-purple" : "st-badge-slate"}`}
                     >
-                      MANUAL
+                      Manual
                     </button>
                   </div>
                 </GlowCard>
@@ -852,8 +852,8 @@ export default function AttendancePage() {
                       exit={{ opacity: 0 }}
                       className="flex items-start gap-2 p-3 rounded-xl border text-sm"
                       style={{
-                        background: scanResult.sentToReview ? "rgba(245,158,11,0.08)" : (scanResult.confidence ?? 0) >= 0.72 ? "rgba(34,197,94,0.08)" : "rgba(239,68,68,0.08)",
-                        borderColor: scanResult.sentToReview ? "rgba(245,158,11,0.25)" : (scanResult.confidence ?? 0) >= 0.72 ? "rgba(34,197,94,0.25)" : "rgba(239,68,68,0.25)",
+                        background: scanResult.sentToReview ? "rgba(242,169,59,0.08)" : (scanResult.confidence ?? 0) >= 0.72 ? "rgba(34,197,94,0.08)" : "rgba(232,82,79,0.08)",
+                        borderColor: scanResult.sentToReview ? "rgba(242,169,59,0.25)" : (scanResult.confidence ?? 0) >= 0.72 ? "rgba(34,197,94,0.25)" : "rgba(232,82,79,0.25)",
                       }}
                     >
                       {scanResult.alreadyMarked || scanResult.sentToReview ? <Clock className="w-4 h-4 shrink-0 mt-0.5 text-amber-400" /> : scanResult.studentId ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" /> : <XCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-400" />}
@@ -872,7 +872,7 @@ export default function AttendancePage() {
                         )}
                         {scanResult.candidates && scanResult.candidates.length > 0 && (
                           <p className="text-[10px] text-foreground/35 mt-1">
-                            top candidates: {scanResult.candidates.map((c) => `${c.name} (${(c.confidence * 100).toFixed(0)}%)`).join(" · ")}
+                            top candidates: {scanResult.candidates.map((c) => `${c.name} (${(c.confidence * 100).toFixed(0)}%)`).join(" — ")}
                           </p>
                         )}
                       </div>
@@ -983,7 +983,7 @@ export default function AttendancePage() {
               <div className="flex items-center justify-between mb-4 shrink-0">
                 <div className="flex items-center gap-2">
                   <StatusDot tone="green" pulse />
-                  <span className="text-sm font-semibold uppercase tracking-widest gx-gradient-text">TODAY'S STREAM</span>
+                  <span className="text-sm font-semibold gx-gradient-text">Today's stream</span>
                 </div>
                 <Badge variant="outline" className="font-mono text-xs text-foreground/40 border-foreground/10">
                   {todayAttendance?.length ?? 0} REC

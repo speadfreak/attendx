@@ -50,48 +50,56 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-:root {
-  --button-outline: rgba(46, 16, 90, 0.10);
-  --badge-outline: rgba(46, 16, 90, 0.05);
-  --opaque-button-border-intensity: -8;
-  --elevate-1: rgba(88, 28, 135, 0.05);
-  --elevate-2: rgba(88, 28, 135, 0.09);
+/* ============================================================
+   ATTENDX VISUAL IDENTITY — "GRAPHITE / AMBER"
+   AttendX is a school gate security and access-control system,
+   not a sci-fi dashboard. One near-black graphite base, one
+   panel surface one step up, one 1px hairline border, ONE
+   signature accent (molten amber-gold) used sparingly, and two
+   functional status colors reserved for actual present/absent
+   data. No gradient headlines, no tracked ALL-CAPS labels, no
+   aurora washes, no rainbow of per-page accents.
+   ============================================================ */
 
-  /* Light theme — "Lavender Command Center in daylight".
-     A soft violet-tinted paper palette; the aurora glow language
-     survives but reads as printed iridescence instead of neon. */
-  --background: 262 35% 97%;
-  --foreground: 270 34% 12%;
-  --border: 267 22% 87%;
+:root {
+  --button-outline: rgba(10, 12, 16, 0.10);
+  --badge-outline: rgba(10, 12, 16, 0.05);
+  --opaque-button-border-intensity: -8;
+  --elevate-1: rgba(10, 12, 16, 0.05);
+  --elevate-2: rgba(10, 12, 16, 0.09);
+
+  --background: 40 7% 97%;
+  --foreground: 225 15% 10%;
+  --border: 220 9% 88%;
   --card: 0 0% 100%;
-  --card-foreground: 270 34% 12%;
-  --card-border: 267 22% 89%;
-  --sidebar: 262 25% 96%;
-  --sidebar-foreground: 270 34% 12%;
-  --sidebar-border: 267 22% 87%;
-  --sidebar-primary: 267 68% 50%;
+  --card-foreground: 225 15% 10%;
+  --card-border: 220 9% 89%;
+  --sidebar: 40 7% 96%;
+  --sidebar-foreground: 225 15% 10%;
+  --sidebar-border: 220 9% 88%;
+  --sidebar-primary: 33 85% 42%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 266 28% 92%;
-  --sidebar-accent-foreground: 270 34% 12%;
-  --sidebar-ring: 267 68% 50%;
+  --sidebar-accent: 220 8% 92%;
+  --sidebar-accent-foreground: 225 15% 10%;
+  --sidebar-ring: 33 85% 42%;
   --popover: 0 0% 100%;
-  --popover-foreground: 270 34% 12%;
-  --popover-border: 267 22% 89%;
-  --primary: 267 68% 50%;
+  --popover-foreground: 225 15% 10%;
+  --popover-border: 220 9% 89%;
+  --primary: 33 85% 42%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 265 30% 93%;
-  --secondary-foreground: 270 34% 12%;
-  --muted: 265 28% 93%;
-  --muted-foreground: 268 14% 40%;
-  --accent: 266 34% 93%;
-  --accent-foreground: 270 34% 12%;
-  --destructive: 0 72% 46%;
+  --secondary: 220 8% 93%;
+  --secondary-foreground: 225 15% 10%;
+  --muted: 220 8% 93%;
+  --muted-foreground: 220 6% 40%;
+  --accent: 220 8% 92%;
+  --accent-foreground: 225 15% 10%;
+  --destructive: 0 72% 44%;
   --destructive-foreground: 0 0% 100%;
-  --input: 267 22% 85%;
-  --ring: 267 68% 50%;
-  --app-font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --input: 220 9% 85%;
+  --ring: 33 85% 42%;
+  --app-font-sans: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
   --app-font-serif: Georgia, ui-serif, serif;
-  --app-font-mono: 'Orbitron', ui-monospace, SFMono-Regular, monospace;
+  --app-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   --radius: 0.625rem;
   --sidebar-primary-border: hsl(from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
   --sidebar-accent-border: hsl(from hsl(var(--sidebar-accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
@@ -100,6 +108,11 @@
   --muted-border: hsl(from hsl(var(--muted)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
   --accent-border: hsl(from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* radius hierarchy — surfaces communicate importance through radius */
+  --radius-hero: 1.25rem;
+  --radius-panel: 0.75rem;
+  --radius-chip: 0.375rem;
 }
 
 .dark {
@@ -109,35 +122,36 @@
   --elevate-1: rgba(255,255,255,.03);
   --elevate-2: rgba(255,255,255,.07);
 
-  --background: 265 35% 3%;
-  --foreground: 270 20% 92%;
-  --border: 268 25% 14%;
-  --card: 265 30% 5%;
-  --card-foreground: 270 20% 92%;
-  --card-border: 268 25% 14%;
-  --sidebar: 265 35% 3%;
-  --sidebar-foreground: 270 20% 92%;
-  --sidebar-border: 268 25% 14%;
-  --sidebar-primary: 272 80% 62%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 268 30% 10%;
-  --sidebar-accent-foreground: 270 20% 92%;
-  --sidebar-ring: 272 80% 62%;
-  --popover: 265 35% 4%;
-  --popover-foreground: 270 20% 92%;
-  --popover-border: 268 25% 14%;
-  --primary: 272 80% 62%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 268 30% 10%;
-  --secondary-foreground: 270 20% 92%;
-  --muted: 268 30% 10%;
-  --muted-foreground: 268 15% 55%;
-  --accent: 268 30% 10%;
-  --accent-foreground: 270 20% 92%;
-  --destructive: 0 62.8% 30.6%;
-  --destructive-foreground: 270 20% 92%;
-  --input: 268 25% 12%;
-  --ring: 272 80% 62%;
+  /* graphite base: #0A0C10 bg, #14171D panel, #262B33 hairline */
+  --background: 225 23% 5%;
+  --foreground: 220 12% 92%;
+  --border: 217 15% 17%;
+  --card: 220 19% 10%;
+  --card-foreground: 220 12% 92%;
+  --card-border: 217 15% 17%;
+  --sidebar: 225 23% 5%;
+  --sidebar-foreground: 220 12% 92%;
+  --sidebar-border: 217 15% 17%;
+  --sidebar-primary: 36 87% 59%;
+  --sidebar-primary-foreground: 225 23% 6%;
+  --sidebar-accent: 220 19% 10%;
+  --sidebar-accent-foreground: 220 12% 92%;
+  --sidebar-ring: 36 87% 59%;
+  --popover: 220 19% 8%;
+  --popover-foreground: 220 12% 92%;
+  --popover-border: 217 15% 17%;
+  --primary: 36 87% 59%;
+  --primary-foreground: 225 23% 6%;
+  --secondary: 220 19% 10%;
+  --secondary-foreground: 220 12% 92%;
+  --muted: 220 19% 10%;
+  --muted-foreground: 220 10% 59%;
+  --accent: 220 19% 12%;
+  --accent-foreground: 220 12% 92%;
+  --destructive: 1 77% 61%;
+  --destructive-foreground: 0 0% 100%;
+  --input: 217 15% 14%;
+  --ring: 36 87% 59%;
 }
 
 @layer base {
@@ -146,41 +160,38 @@
 }
 
 /* ============================================================
-   GLASS PANELS
+   SURFACES — flat panels, hairline borders, no glow
    ============================================================ */
 .glass-panel {
-  background: rgba(15, 5, 25, 0.6);
+  background: hsl(var(--card) / 0.72);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(140, 80, 255, 0.18);
-  box-shadow: 0 8px 32px rgba(100, 20, 200, 0.15), inset 0 1px 0 rgba(255,255,255,0.06);
+  border: 1px solid hsl(var(--border));
 }
 
-/* ============================================================
-   NEON GLOW UTILITIES
-   ============================================================ */
+/* legacy glow utilities — neutralized to the graphite system */
 .glow-purple {
-  box-shadow: 0 0 20px rgba(140, 80, 255, 0.4), 0 0 60px rgba(140, 80, 255, 0.15);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
 }
 .glow-purple-sm {
-  box-shadow: 0 0 10px rgba(140, 80, 255, 0.5), 0 0 20px rgba(140, 80, 255, 0.2);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
 }
 .text-glow {
-  text-shadow: 0 0 20px rgba(160, 100, 255, 0.8), 0 0 40px rgba(140, 80, 255, 0.4);
+  text-shadow: none;
 }
 .text-glow-sm {
-  text-shadow: 0 0 10px rgba(160, 100, 255, 0.6);
+  text-shadow: none;
 }
 
 /* ============================================================
-   SCANNING LINE
+   SCANNING LINE (kiosk hardware feedback only)
    ============================================================ */
 .scanning-line {
   position: absolute;
   left: 0; right: 0;
   height: 2px;
-  background: linear-gradient(90deg, transparent, #9B5BFF, #C084FC, #9B5BFF, transparent);
-  box-shadow: 0 0 12px #9B5BFF, 0 0 30px rgba(155, 91, 255, 0.5);
+  background: linear-gradient(90deg, transparent, rgb(var(--st-amber)), rgb(var(--st-amber)), transparent);
+  box-shadow: none;
   animation: scan-vert 3s ease-in-out infinite;
 }
 @keyframes scan-vert {
@@ -191,104 +202,85 @@
 }
 
 /* ============================================================
-   SCANNER RING
+   SCANNER RING (kiosk hardware feedback only)
    ============================================================ */
 .scanner-ring {
   position: absolute; top: 50%; left: 50%;
   transform: translate(-50%, -50%);
   width: 220px; height: 220px;
   border-radius: 50%;
-  border: 1.5px solid rgba(155, 91, 255, 0.4);
-  box-shadow: 0 0 25px rgba(155, 91, 255, 0.3), inset 0 0 25px rgba(155, 91, 255, 0.1);
+  border: 1.5px solid rgba(var(--st-amber), 0.45);
+  box-shadow: none;
 }
 .scanner-ring::before {
   content: '';
   position: absolute; top: -2px; left: -2px; right: -2px; bottom: -2px;
   border: 2px solid transparent;
-  border-top-color: #9B5BFF;
-  border-right-color: rgba(155, 91, 255, 0.3);
+  border-top-color: rgb(var(--st-amber));
+  border-right-color: rgba(var(--st-amber), 0.3);
   border-radius: 50%;
   animation: spin-ring 2s linear infinite;
 }
 @keyframes spin-ring { to { transform: rotate(360deg); } }
 
 /* ============================================================
-   GRID BACKGROUND
+   GRID BACKGROUND — faint graphite grid
    ============================================================ */
 .bg-grid {
   background-image:
-    linear-gradient(rgba(155, 91, 255, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(155, 91, 255, 0.04) 1px, transparent 1px);
+    linear-gradient(hsl(var(--border) / 0.35) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--border) / 0.35) 1px, transparent 1px);
   background-size: 40px 40px;
 }
 .bg-grid-sm {
   background-image:
-    linear-gradient(rgba(155, 91, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(155, 91, 255, 0.06) 1px, transparent 1px);
+    linear-gradient(hsl(var(--border) / 0.45) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--border) / 0.45) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
 /* ============================================================
-   PARTICLE DOT
+   PARTICLE DOT — neutral
    ============================================================ */
 .particle {
   position: absolute;
   width: 4px; height: 4px;
   border-radius: 50%;
-  background: #9B5BFF;
-  box-shadow: 0 0 6px #9B5BFF, 0 0 12px rgba(155, 91, 255, 0.6);
+  background: hsl(var(--muted-foreground) / 0.5);
+  box-shadow: none;
   pointer-events: none;
 }
 
 /* ============================================================
-   LOGO IMAGE
+   LOGO IMAGE — clean drop shadow
    ============================================================ */
 .panther-logo {
-  filter: drop-shadow(0 0 20px rgba(155, 91, 255, 0.7)) drop-shadow(0 0 40px rgba(155, 91, 255, 0.3));
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
   transition: filter 0.3s ease;
 }
 .panther-logo:hover {
-  filter: drop-shadow(0 0 30px rgba(155, 91, 255, 0.9)) drop-shadow(0 0 60px rgba(155, 91, 255, 0.5));
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.45));
 }
 
 /* ============================================================
-   STAT CARD ACCENT LINE
+   STAT CARD ACCENT LINE — retired (identity: quiet stats)
    ============================================================ */
 .stat-card-accent {
   position: relative;
   overflow: hidden;
 }
-.stat-card-accent::before {
-  content: '';
-  position: absolute; top: 0; left: 0;
-  width: 3px; height: 100%;
-  background: linear-gradient(180deg, #9B5BFF, #C084FC, transparent);
-  border-radius: 3px 0 0 3px;
-}
+.stat-card-accent::before { content: none; }
 
 /* ============================================================
-   ANIMATED BORDER
+   ANIMATED BORDER — retired
    ============================================================ */
 .animated-border {
   position: relative;
 }
-.animated-border::after {
-  content: '';
-  position: absolute; inset: -1px;
-  border-radius: inherit;
-  background: linear-gradient(90deg, #9B5BFF, #C084FC, #6B21A8, #9B5BFF);
-  background-size: 300% 100%;
-  animation: border-flow 3s linear infinite;
-  z-index: -1;
-  opacity: 0.7;
-}
-@keyframes border-flow {
-  0%   { background-position: 0% 50%; }
-  100% { background-position: 300% 50%; }
-}
+.animated-border::after { content: none; }
 
 /* ============================================================
-   NAV ITEM HOVER
+   NAV ITEM HOVER — amber marker on the active item only
    ============================================================ */
 .nav-item {
   position: relative;
@@ -298,20 +290,21 @@
   content: '';
   position: absolute; left: 0; top: 15%; bottom: 15%;
   width: 2px;
-  background: #9B5BFF;
+  background: rgb(var(--st-amber));
   border-radius: 0 2px 2px 0;
   transform: scaleY(0);
   transition: transform 0.2s ease;
-  box-shadow: 0 0 8px #9B5BFF;
+  box-shadow: none;
 }
 .nav-item.active::before { transform: scaleY(1); }
 
 /* ============================================================
-   COUNTER NUMBER
+   COUNTER NUMBER — tabular data earns the mono face
    ============================================================ */
 .counter-num {
-  font-family: 'Orbitron', monospace;
-  font-weight: 700;
+  font-family: var(--app-font-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ============================================================
@@ -323,7 +316,7 @@
 }
 .pulse-ring {
   position: absolute; inset: 0; border-radius: 50%;
-  border: 1px solid #9B5BFF;
+  border: 1px solid rgb(var(--st-amber));
   animation: pulse-ring 2s ease-out infinite;
 }
 .pulse-ring-delay {
@@ -331,22 +324,22 @@
 }
 
 /* ============================================================
-   SCROLLBAR + SELECTION (polished)
+   SCROLLBAR + SELECTION — graphite, amber selection
    ============================================================ */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: rgba(8, 3, 16, 0.45); }
+::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
   border-radius: 999px;
   border: 2px solid transparent;
-  background: linear-gradient(180deg, rgba(155, 91, 255, 0.45), rgba(232, 66, 176, 0.38));
+  background: hsl(var(--muted-foreground) / 0.35);
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, rgba(155, 91, 255, 0.75), rgba(232, 66, 176, 0.6));
+  background: hsl(var(--muted-foreground) / 0.55);
   background-clip: padding-box;
 }
-html { scrollbar-width: thin; scrollbar-color: rgba(155, 91, 255, 0.45) rgba(8, 3, 16, 0.45); }
-::selection { background: rgba(155, 91, 255, 0.38); color: #F5F3FF; }
+html { scrollbar-width: thin; scrollbar-color: hsl(var(--muted-foreground) / 0.35) transparent; }
+::selection { background: rgba(242, 169, 59, 0.30); color: inherit; }
 
 @layer utilities {
   .toggle-elevate::before, .toggle-elevate-2::before {
@@ -375,112 +368,103 @@ html { scrollbar-width: thin; scrollbar-color: rgba(155, 91, 255, 0.45) rgba(8, 
 }
 
 /* ============================================================
-   ATTENDX PHASE 3 — COMMAND CENTER DESIGN SYSTEM
-   Layered glow tokens: soft outer glow + sharp inner border.
-   Every card, badge, dot and button uses these variables so the
-   whole app speaks one visual language.
+   DESIGN SYSTEM TOKENS — graphite/amber
    ============================================================ */
 :root {
-  --gx-glow-outer: 0 0 24px rgba(155, 91, 255, 0.10), 0 8px 40px rgba(90, 30, 180, 0.10);
-  --gx-glow-outer-strong: 0 0 28px rgba(155, 91, 255, 0.22), 0 10px 46px rgba(90, 30, 180, 0.16);
-  --gx-glow-border: 1px solid rgba(155, 91, 255, 0.16);
-  --gx-glow-border-strong: 1px solid rgba(155, 91, 255, 0.34);
-  --gx-inner-border: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  --gx-card-bg: linear-gradient(135deg, rgba(20, 8, 40, 0.92) 0%, rgba(12, 4, 24, 0.96) 100%);
+  --gx-glow-outer: 0 6px 20px rgba(0, 0, 0, 0.14);
+  --gx-glow-outer-strong: 0 10px 30px rgba(0, 0, 0, 0.20);
+  --gx-glow-border: 1px solid hsl(var(--border));
+  --gx-glow-border-strong: 1px solid hsl(var(--border));
+  --gx-inner-border: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --gx-card-bg: hsl(var(--card));
 
-  /* status language — used system-wide */
-  --st-green: 34, 197, 94;
-  --st-amber: 245, 158, 11;
-  --st-red: 239, 68, 68;
-  --st-purple: 155, 91, 255;
-  --st-cyan: 34, 211, 238;
-  --st-slate: 148, 163, 184;
+  /* status language — meaning-bound, not decorative:
+     present/success green, absent/alert red, late/warning amber,
+     everything else neutral graphite. "purple" and "cyan" tones are
+     retired: they map to the neutral slate so legacy call sites that
+     used them decoratively render neutral instead of rainbow. */
+  --st-green: 74, 222, 128;
+  --st-amber: 242, 169, 59;
+  --st-red: 232, 82, 79;
+  --st-purple: 139, 146, 160;
+  --st-cyan: 139, 146, 160;
+  --st-slate: 139, 146, 160;
+  --st-ink: 232, 234, 237;
 }
 
-/* ── Glow card: layered soft outer glow + sharp inner border ── */
+/* ── Panel: flat surface + hairline. Radius communicates hierarchy:
+     default panels 0.75rem, hero surfaces (.gx-hero-panel) 1.25rem. ── */
 .gx-card {
   position: relative;
-  border-radius: 1rem;
+  border-radius: var(--radius-panel);
   background: var(--gx-card-bg);
   border: var(--gx-glow-border);
-  box-shadow: var(--gx-glow-outer), var(--gx-inner-border);
+  box-shadow: var(--gx-glow-outer);
   transition: box-shadow 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
 }
 .gx-card:hover {
-  border-color: rgba(155, 91, 255, 0.30);
-  box-shadow: var(--gx-glow-outer-strong), var(--gx-inner-border);
+  border-color: hsl(var(--muted-foreground) / 0.28);
+  box-shadow: var(--gx-glow-outer-strong);
 }
-.gx-card-accent::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0;
-  width: 3px; height: 100%;
-  background: linear-gradient(180deg, #9B5BFF, #C084FC, transparent);
-  border-radius: 3px 0 0 3px;
+/* hero surfaces — the ONE place that gets the deliberate radius */
+.gx-hero-panel {
+  border-radius: var(--radius-hero);
+  background: var(--gx-card-bg);
+  border: 1px solid hsl(var(--border));
 }
+.gx-card-accent::before { content: none; }
 .gx-card-flat {
   box-shadow: none;
 }
 .gx-card-flat:hover {
-  box-shadow: var(--gx-glow-outer), var(--gx-inner-border);
+  box-shadow: none;
+  border-color: hsl(var(--muted-foreground) / 0.28);
 }
 
-/* ── Gradient wordmark / section headers ── */
+/* ── Headlines: SOLID color. Never gradient. The old gradient
+     classes remain as no-op names so every call site renders solid. ── */
 .gx-gradient-text {
-  background: linear-gradient(92deg, #E9D5FF 0%, #C084FC 38%, #9B5BFF 72%, #7C3AED 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  color: hsl(var(--foreground));
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  -webkit-text-fill-color: currentColor;
 }
 .gx-gradient-text-green {
-  background: linear-gradient(92deg, #D1FAE5 0%, #34D399 60%, #10B981 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+  color: rgb(var(--st-green));
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  -webkit-text-fill-color: currentColor;
+}
+.text-gradient,
+.gx-title-gradient,
+.gx-accent-text {
+  color: hsl(var(--foreground));
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  -webkit-text-fill-color: currentColor;
 }
 
-/* ── Animated gradient mesh background (slow, low opacity) ── */
+/* ── Decorative mesh/aurora backgrounds: retired. Class names kept
+     so call sites stay valid; they now paint nothing. ── */
 .gx-mesh {
   position: absolute;
   inset: 0;
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
+  background: transparent;
 }
 .gx-mesh::before,
-.gx-mesh::after {
-  content: '';
-  position: absolute;
-  width: 60vmax;
-  height: 60vmax;
-  border-radius: 50%;
-  filter: blur(90px);
-  opacity: 0.14;
-  animation: mesh-drift 26s ease-in-out infinite alternate;
-}
-.gx-mesh::before {
-  background: radial-gradient(circle at 30% 30%, rgba(155, 91, 255, 0.8), transparent 65%);
-  top: -20vmax; left: -12vmax;
-}
-.gx-mesh::after {
-  background: radial-gradient(circle at 70% 60%, rgba(67, 217, 168, 0.55), transparent 62%);
-  bottom: -24vmax; right: -14vmax;
-  animation-duration: 34s;
-  animation-delay: -8s;
-}
-@keyframes mesh-drift {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(6vmax, 4vmax, 0) scale(1.12); }
-  100% { transform: translate3d(-4vmax, 7vmax, 0) scale(0.96); }
-}
+.gx-mesh::after { content: none; }
 
-/* ── Shimmer skeletons shaped like glow cards ── */
+/* ── Shimmer skeletons shaped like panels ── */
 .gx-skeleton {
   position: relative;
   overflow: hidden;
-  border-radius: 1rem;
+  border-radius: var(--radius-panel);
   background: var(--gx-card-bg);
   border: var(--gx-glow-border);
 }
@@ -488,7 +472,7 @@ html { scrollbar-width: thin; scrollbar-color: rgba(155, 91, 255, 0.45) rgba(8, 
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, transparent 20%, rgba(155, 91, 255, 0.10) 45%, rgba(192, 132, 252, 0.14) 50%, rgba(155, 91, 255, 0.10) 55%, transparent 80%);
+  background: linear-gradient(100deg, transparent 20%, hsl(var(--foreground) / 0.04) 45%, hsl(var(--foreground) / 0.07) 50%, hsl(var(--foreground) / 0.04) 55%, transparent 80%);
   transform: translateX(-100%);
   animation: gx-shimmer 1.8s ease-in-out infinite;
 }
@@ -497,33 +481,33 @@ html { scrollbar-width: thin; scrollbar-color: rgba(155, 91, 255, 0.45) rgba(8, 
 }
 
 /* ── Status color utilities (green=present/online, amber=late/pending,
-      red=absent/offline/failed, purple=primary/AI) ── */
+      red=absent/offline/failed, slate=neutral) ── */
 .st-green  { color: rgb(var(--st-green)); }
 .st-amber  { color: rgb(var(--st-amber)); }
 .st-red    { color: rgb(var(--st-red)); }
 .st-purple { color: rgb(var(--st-purple)); }
 .st-cyan   { color: rgb(var(--st-cyan)); }
 .st-slate  { color: rgb(var(--st-slate)); }
+.st-ink    { color: rgb(var(--st-ink)); }
 
 .st-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 9px;
-  text-transform: uppercase;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  padding: 2px 7px;
-  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-chip);
   border: 1px solid;
   white-space: nowrap;
 }
 .st-badge-green  { color: rgb(var(--st-green));  background: rgba(var(--st-green), 0.10);  border-color: rgba(var(--st-green), 0.22); }
 .st-badge-amber  { color: rgb(var(--st-amber));  background: rgba(var(--st-amber), 0.10);  border-color: rgba(var(--st-amber), 0.22); }
 .st-badge-red    { color: rgb(var(--st-red));    background: rgba(var(--st-red), 0.10);    border-color: rgba(var(--st-red), 0.22); }
-.st-badge-purple { color: rgb(var(--st-purple)); background: rgba(var(--st-purple), 0.10); border-color: rgba(var(--st-purple), 0.22); }
-.st-badge-cyan   { color: rgb(var(--st-cyan));   background: rgba(var(--st-cyan), 0.10);   border-color: rgba(var(--st-cyan), 0.22); }
-.st-badge-slate  { color: rgb(var(--st-slate));  background: rgba(var(--st-slate), 0.10);  border-color: rgba(var(--st-slate), 0.22); }
+.st-badge-purple { color: rgb(var(--st-purple)); background: rgba(var(--st-purple), 0.08); border-color: rgba(var(--st-purple), 0.18); }
+.st-badge-cyan   { color: rgb(var(--st-cyan));   background: rgba(var(--st-cyan), 0.08);   border-color: rgba(var(--st-cyan), 0.18); }
+.st-badge-slate  { color: rgb(var(--st-slate));  background: rgba(var(--st-slate), 0.08);  border-color: rgba(var(--st-slate), 0.18); }
 
 .st-dot {
   display: inline-block;
@@ -531,11 +515,11 @@ html { scrollbar-width: thin; scrollbar-color: rgba(155, 91, 255, 0.45) rgba(8, 
   border-radius: 999px;
   flex-shrink: 0;
 }
-.st-dot-green  { background: rgb(var(--st-green));  box-shadow: 0 0 6px rgba(var(--st-green), 0.7); }
-.st-dot-amber  { background: rgb(var(--st-amber));  box-shadow: 0 0 6px rgba(var(--st-amber), 0.7); }
-.st-dot-red    { background: rgb(var(--st-red));    box-shadow: 0 0 6px rgba(var(--st-red), 0.7); }
-.st-dot-purple { background: rgb(var(--st-purple)); box-shadow: 0 0 6px rgba(var(--st-purple), 0.7); }
-.st-dot-slate  { background: rgb(var(--st-slate));  box-shadow: 0 0 6px rgba(var(--st-slate), 0.5); }
+.st-dot-green  { background: rgb(var(--st-green)); }
+.st-dot-amber  { background: rgb(var(--st-amber)); }
+.st-dot-red    { background: rgb(var(--st-red)); }
+.st-dot-purple { background: rgb(var(--st-purple)); }
+.st-dot-slate  { background: rgb(var(--st-slate)); }
 
 /* ── Live feed slide-in ── */
 @keyframes gx-slide-in {
@@ -544,10 +528,10 @@ html { scrollbar-width: thin; scrollbar-color: rgba(155, 91, 255, 0.45) rgba(8, 
 }
 .gx-slide-in { animation: gx-slide-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both; }
 
-/* ── Kiosk pulse for QR terminal ── */
+/* ── Kiosk pulse for QR terminal — faint, functional ── */
 @keyframes gx-kiosk-glow {
-  0%, 100% { box-shadow: 0 0 30px rgba(155, 91, 255, 0.18), 0 0 80px rgba(155, 91, 255, 0.08); }
-  50%      { box-shadow: 0 0 44px rgba(155, 91, 255, 0.34), 0 0 120px rgba(155, 91, 255, 0.14); }
+  0%, 100% { box-shadow: 0 0 24px rgba(242, 169, 59, 0.10); }
+  50%      { box-shadow: 0 0 36px rgba(242, 169, 59, 0.16); }
 }
 .gx-kiosk-glow { animation: gx-kiosk-glow 3.2s ease-in-out infinite; }
 
@@ -555,15 +539,15 @@ html { scrollbar-width: thin; scrollbar-color: rgba(155, 91, 255, 0.45) rgba(8, 
 .heatmap-cell {
   width: 13px; height: 13px;
   border-radius: 3px;
-  outline: 1px solid rgba(255, 255, 255, 0.05);
+  outline: 1px solid hsl(var(--border));
   outline-offset: -1px;
   transition: transform 0.12s ease;
 }
-.heatmap-cell:hover { transform: scale(1.35); outline: 1px solid rgba(155, 91, 255, 0.7); }
-.hm-present { background: rgb(34, 197, 94); }
-.hm-late    { background: rgb(245, 158, 11); }
-.hm-absent  { background: rgb(239, 68, 68); }
-.hm-empty   { background: rgba(155, 91, 255, 0.07); }
+.heatmap-cell:hover { transform: scale(1.35); outline: 1px solid rgba(var(--st-amber), 0.7); }
+.hm-present { background: rgb(var(--st-green)); }
+.hm-late    { background: rgb(var(--st-amber)); }
+.hm-absent  { background: rgb(var(--st-red)); }
+.hm-empty   { background: hsl(var(--muted) / 0.6); }
 
 /* ── Print styles for QR ID cards ── */
 @media print {
@@ -587,433 +571,163 @@ html { scrollbar-width: thin; scrollbar-color: rgba(155, 91, 255, 0.45) rgba(8, 
 }
 
 /* ============================================================
-   ATTENDX PHASE 4 — AURORA GRADIENT SYSTEM
-   Palette: violet → fuchsia → rose → amber, with teal accents.
-   Fully additive & namespaced (gx-* / aurora-*); the only thing
-   redefined above is the scrollbar/selection polish.
-   NOTE: .gx-top-sheen sets position:relative (so its ::before
-   anchors to the element) — avoid pairing it with absolute/fixed.
-   .gx-noise sets NO position — apply it to an element you have
-   positioned yourself (e.g. `absolute inset-0`).
+   ACCENT SYSTEM — one signature amber everywhere.
+   The per-page "domain chemistry" variables remain as names but
+   every theme now resolves to the same amber, consolidating the
+   five-apps-stitched-together look into one coherent tool.
    ============================================================ */
 :root {
-  --aurora-violet: 155, 91, 255;
-  --aurora-fuchsia: 232, 66, 176;
-  --aurora-rose: 251, 92, 132;
-  --aurora-amber: 251, 176, 64;
-  --aurora-teal: 45, 212, 191;
-
-  --gx-glow-aurora: 0 0 24px rgba(155, 91, 255, 0.16), 0 0 56px rgba(232, 66, 176, 0.10), 0 12px 48px rgba(0, 0, 0, 0.45);
-  --gx-glow-aurora-strong: 0 0 34px rgba(155, 91, 255, 0.30), 0 0 72px rgba(232, 66, 176, 0.18), 0 16px 56px rgba(0, 0, 0, 0.50);
-  --gx-focus-ring: 0 0 0 1px rgba(12, 4, 24, 0.85), 0 0 0 3px rgba(192, 132, 252, 0.55), 0 0 20px rgba(155, 91, 255, 0.30);
-  --gx-border-aurora: linear-gradient(135deg,
-    rgba(155, 91, 255, 0.60) 0%,
-    rgba(232, 66, 176, 0.48) 28%,
-    rgba(251, 92, 132, 0.38) 52%,
-    rgba(251, 176, 64, 0.30) 74%,
-    rgba(45, 212, 191, 0.42) 100%);
+  --gx-accent-from: 242, 169, 59;
+  --gx-accent-mid: 242, 169, 59;
+  --gx-accent-to: 242, 169, 59;
 }
 
-/* ── Aurora gradient text (violet → fuchsia → rose → amber → teal) ──
-   All stops pass WCAG AA on the near-black app background. */
-.text-gradient {
-  background: linear-gradient(94deg, #DDD6FE 0%, #F0ABFC 30%, #FDA4AF 56%, #FCD34D 80%, #5EEAD4 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
+/* Domain themes — consolidated: every surface, one identity */
+.gx-theme-dashboard,
+.gx-theme-students,
+.gx-theme-attendance,
+.gx-theme-qr,
+.gx-theme-operations,
+.gx-theme-review,
+.gx-theme-sms,
+.gx-theme-fraud,
+.gx-theme-gates,
+.gx-theme-default {
+  --gx-accent-from: 242, 169, 59;
+  --gx-accent-mid: 242, 169, 59;
+  --gx-accent-to: 242, 169, 59;
 }
 
-/* ── Gradient border card: padding-box/border-box double background ── */
-.card-gradient-border {
-  --gx-aurora-surface: linear-gradient(165deg, rgba(24, 10, 44, 0.86) 0%, rgba(10, 4, 22, 0.92) 100%);
-  border: 1px solid transparent;
-  background:
-    var(--gx-aurora-surface) padding-box,
-    var(--gx-border-aurora) border-box;
-}
-/* keep the gradient border intact on glow-card hover */
-.gx-card.card-gradient-border:hover { border-color: transparent; }
-
-/* ── Subtle top light-line for gradient surfaces ── */
-.gx-top-sheen { position: relative; }
-.gx-top-sheen::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 12%; right: 12%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(240, 171, 252, 0.55), rgba(155, 91, 255, 0.55), transparent);
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* ── Hairline aurora divider ── */
-.gx-hairline {
-  height: 1px;
-  background: linear-gradient(90deg,
-    rgba(155, 91, 255, 0.65),
-    rgba(232, 66, 176, 0.45) 35%,
-    rgba(251, 92, 132, 0.30) 60%,
-    rgba(45, 212, 191, 0.25) 80%,
-    transparent);
-}
-
-/* ── Film-grain noise overlay — apply to a positioned element ── */
-.gx-noise::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0.05;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 180px 180px;
-}
-
-/* ── Aurora backdrop: layered radial washes + three drifting blobs.
-   Positioning (fixed, -z-10, overflow) is applied by the
-   AuroraBackground primitive via utilities; this class paints. ── */
-.gx-aurora {
-  background:
-    radial-gradient(60% 50% at 12% 8%, rgba(155, 91, 255, 0.12), transparent 70%),
-    radial-gradient(50% 45% at 88% 12%, rgba(232, 66, 176, 0.09), transparent 70%),
-    radial-gradient(55% 55% at 82% 92%, rgba(45, 212, 191, 0.07), transparent 70%),
-    radial-gradient(45% 45% at 8% 90%, rgba(251, 176, 64, 0.05), transparent 70%);
-}
-.gx-aurora-blob {
-  position: absolute;
-  width: 44vmax;
-  height: 44vmax;
-  border-radius: 50%;
-  filter: blur(90px);
-  will-change: transform;
-}
-.gx-aurora-blob-1 { background: radial-gradient(circle at 35% 35%, rgba(155, 91, 255, 0.30), transparent 62%); top: -16vmax; left: -10vmax; }
-.gx-aurora-blob-2 { background: radial-gradient(circle at 60% 40%, rgba(232, 66, 176, 0.22), transparent 62%); top: 22%; right: -18vmax; width: 38vmax; height: 38vmax; }
-.gx-aurora-blob-3 { background: radial-gradient(circle at 50% 60%, rgba(45, 212, 191, 0.16), transparent 62%); bottom: -18vmax; left: 20%; width: 40vmax; height: 40vmax; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .gx-aurora-blob-1 { animation: gx-aurora-drift-1 28s ease-in-out infinite alternate; }
-  .gx-aurora-blob-2 { animation: gx-aurora-drift-2 34s ease-in-out infinite alternate; }
-  .gx-aurora-blob-3 { animation: gx-aurora-drift-3 40s ease-in-out infinite alternate; }
-  .gx-gradient-pan {
-    background-size: 220% 220%;
-    animation: gx-gradient-pan 7s ease-in-out infinite;
-  }
-}
-@keyframes gx-aurora-drift-1 {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(7vmax, 5vmax, 0) scale(1.14); }
-  100% { transform: translate3d(-4vmax, 9vmax, 0) scale(0.94); }
-}
-@keyframes gx-aurora-drift-2 {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(-6vmax, 7vmax, 0) scale(1.10); }
-  100% { transform: translate3d(5vmax, -4vmax, 0) scale(0.96); }
-}
-@keyframes gx-aurora-drift-3 {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  50%  { transform: translate3d(6vmax, -6vmax, 0) scale(1.12); }
-  100% { transform: translate3d(-6vmax, 4vmax, 0) scale(0.90); }
-}
-@keyframes gx-gradient-pan {
-  0%, 100% { background-position: 0% 50%; }
-  50%      { background-position: 100% 50%; }
-}
-
-/* ── Refined focus ring (opt-in utility) ── */
-.gx-focus-ring:focus-visible {
-  outline: none;
-  box-shadow: var(--gx-focus-ring);
-}
-
-/* ── Hero image mask (fades the bottom into the page base) ── */
-.gx-hero-mask {
-  -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 99%);
-  mask-image: linear-gradient(to bottom, #000 58%, transparent 99%);
-}
-
-/* ── Reduced motion: freeze decorative infinite loops app-wide ── */
-@media (prefers-reduced-motion: reduce) {
-  .scanning-line, .scanner-ring::before, .pulse-ring, .gx-kiosk-glow,
-  .animated-border::after, .gx-mesh::before, .gx-mesh::after, .gx-skeleton::after {
-    animation: none !important;
-  }
-}
-
-/* ============================================================
-   ATTENDX PHASE 6 — APP-WIDE AURORA
-   Rolls the login-page aurora chemistry across every surface.
-   100% additive & namespaced (gx-*). Accent system is driven by
-   the CSS vars --gx-accent-from / --gx-accent-mid / --gx-accent-to
-   (RGB triplets) — a page sets them once on its root via a
-   .gx-theme-* class and every child utility inherits the domain
-   chemistry. NO blue/indigo hues anywhere.
-   ============================================================ */
-:root {
-  --gx-accent-from: 155, 91, 255;
-  --gx-accent-mid: 232, 66, 176;
-  --gx-accent-to: 251, 113, 133;
-}
-
-/* ── Domain chemistry themes (accent gradient stops) ── */
-.gx-theme-dashboard  { --gx-accent-from: 52, 211, 153; --gx-accent-mid: 251, 191, 36; --gx-accent-to: 167, 139, 250; }
-.gx-theme-students   { --gx-accent-from: 52, 211, 153; --gx-accent-mid: 163, 230, 53; --gx-accent-to: 45, 212, 191; }
-.gx-theme-attendance { --gx-accent-from: 251, 191, 36; --gx-accent-mid: 251, 146, 60; --gx-accent-to: 234, 88, 12; }
-.gx-theme-qr         { --gx-accent-from: 45, 212, 191; --gx-accent-mid: 34, 211, 238; --gx-accent-to: 103, 232, 249; }
-.gx-theme-operations { --gx-accent-from: 139, 92, 246; --gx-accent-mid: 192, 38, 211; --gx-accent-to: 232, 66, 176; }
-.gx-theme-review     { --gx-accent-from: 251, 191, 36; --gx-accent-mid: 251, 113, 133; --gx-accent-to: 244, 63, 94; }
-.gx-theme-sms        { --gx-accent-from: 139, 92, 246; --gx-accent-mid: 192, 38, 211; --gx-accent-to: 232, 66, 176; }
-.gx-theme-fraud      { --gx-accent-from: 251, 113, 133; --gx-accent-mid: 248, 113, 113; --gx-accent-to: 239, 68, 68; }
-.gx-theme-gates      { --gx-accent-from: 45, 212, 191; --gx-accent-mid: 52, 211, 153; --gx-accent-to: 16, 185, 129; }
-.gx-theme-default    { --gx-accent-from: 148, 163, 184; --gx-accent-mid: 139, 92, 246; --gx-accent-to: 167, 139, 250; }
-
-/* ── Accent helpers (var-driven gradients any element can wear) ── */
+/* ── Accent helpers ── */
 .gx-accent-grad {
-  background-image: linear-gradient(115deg,
-    rgb(var(--gx-accent-from)) 0%,
-    rgb(var(--gx-accent-mid)) 45%,
-    rgb(var(--gx-accent-to)) 100%);
+  background-image: rgb(var(--gx-accent-from));
 }
-.gx-accent-border { border-color: rgba(var(--gx-accent-from), 0.22); }
-.gx-accent-text {
-  background: linear-gradient(94deg,
-    color-mix(in oklab, rgb(var(--gx-accent-from)) 55%, #FFFFFF) 0%,
-    rgb(var(--gx-accent-from)) 42%,
-    rgb(var(--gx-accent-to)) 82%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-}
+.gx-accent-border { border-color: rgba(var(--gx-accent-from), 0.25); }
+.gx-accent-text { color: rgb(var(--gx-accent-from)); }
 
-/* ── Page header: radial accent glow behind the title + gradient
-   hairline underline. isolate keeps the ::before glow behind text. ── */
+/* ── Page header: quiet, one hairline underline ── */
 .gx-page-header {
   position: relative;
   isolation: isolate;
   padding-bottom: 0.75rem;
 }
-.gx-page-header::before {
-  content: '';
-  position: absolute;
-  top: -2.75rem; left: -2.5rem;
-  width: 26rem; height: 11rem;
-  max-width: 92vw;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(52% 62% at 22% 42%, rgba(var(--gx-accent-from), 0.13), transparent 72%),
-    radial-gradient(46% 55% at 58% 62%, rgba(var(--gx-accent-to), 0.09), transparent 72%);
-  filter: blur(8px);
-}
+.gx-page-header::before { content: none; }
 .gx-page-header::after {
   content: '';
   position: absolute;
   left: 1px; bottom: 0;
   width: min(40ch, 55%);
   height: 1px;
-  background: linear-gradient(90deg,
-    rgba(var(--gx-accent-from), 0.75),
-    rgba(var(--gx-accent-to), 0.42) 55%,
-    transparent);
+  background: hsl(var(--border));
   pointer-events: none;
 }
 
-/* ── Animated page-title gradient (accent-driven, reduced-motion aware) ── */
-.gx-title-gradient {
-  background: linear-gradient(94deg,
-    color-mix(in oklab, rgb(var(--gx-accent-from)) 42%, #FFFFFF) 0%,
-    rgb(var(--gx-accent-from)) 36%,
-    rgb(var(--gx-accent-mid)) 62%,
-    rgb(var(--gx-accent-to)) 84%,
-    color-mix(in oklab, rgb(var(--gx-accent-to)) 62%, #FFFFFF) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .gx-title-gradient {
-    background-size: 210% 210%;
-    animation: gx-gradient-pan 9s ease-in-out infinite;
-  }
-}
-
-/* ── Gradient chips: subtle gradient fill + 1px gradient border + hover glow ── */
+/* ── Gradient chips → neutral chips with amber for functional states ── */
 .gx-chip {
-  --chip-c1: var(--gx-accent-from);
-  --chip-c2: var(--gx-accent-to);
+  --chip-c1: var(--st-slate);
+  --chip-c2: var(--st-slate);
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 9px;
-  text-transform: uppercase;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-chip);
   white-space: nowrap;
   border: 1px solid transparent;
   background:
-    linear-gradient(135deg, rgba(var(--chip-c1), 0.16), rgba(var(--chip-c2), 0.09)) padding-box,
-    linear-gradient(135deg, rgba(var(--chip-c1), 0.55), rgba(var(--chip-c2), 0.38)) border-box;
+    rgba(var(--chip-c1), 0.08) padding-box,
+    rgba(var(--chip-c1), 0.20) border-box;
   color: rgb(var(--chip-c1));
   transition: box-shadow 0.2s ease;
 }
-.gx-chip:hover { box-shadow: 0 0 12px rgba(var(--chip-c1), 0.28); }
-.gx-chip-emerald { --chip-c1: 52, 211, 153;  --chip-c2: 163, 230, 53; }
-.gx-chip-lime    { --chip-c1: 163, 230, 53;  --chip-c2: 52, 211, 153; }
-.gx-chip-teal    { --chip-c1: 45, 212, 191;  --chip-c2: 34, 211, 238; }
-.gx-chip-cyan    { --chip-c1: 34, 211, 238;  --chip-c2: 103, 232, 249; }
-.gx-chip-amber   { --chip-c1: 251, 191, 36;  --chip-c2: 251, 146, 60; }
-.gx-chip-orange  { --chip-c1: 251, 146, 60;  --chip-c2: 234, 88, 12; }
-.gx-chip-rose    { --chip-c1: 251, 113, 133; --chip-c2: 244, 63, 94; }
-.gx-chip-red     { --chip-c1: 248, 113, 113; --chip-c2: 239, 68, 68; }
-.gx-chip-violet  { --chip-c1: 167, 139, 250; --chip-c2: 232, 66, 176; }
-.gx-chip-fuchsia { --chip-c1: 232, 66, 176;  --chip-c2: 251, 113, 133; }
-.gx-chip-slate   { --chip-c1: 148, 163, 184; --chip-c2: 203, 213, 225; }
+.gx-chip:hover { box-shadow: none; }
+/* functional chips keep meaning */
+.gx-chip-emerald, .gx-chip-lime { --chip-c1: var(--st-green); --chip-c2: var(--st-green); }
+.gx-chip-amber, .gx-chip-orange { --chip-c1: var(--st-amber); --chip-c2: var(--st-amber); }
+.gx-chip-rose, .gx-chip-red     { --chip-c1: var(--st-red);   --chip-c2: var(--st-red); }
+.gx-chip-teal, .gx-chip-cyan,
+.gx-chip-violet, .gx-chip-fuchsia,
+.gx-chip-slate                  { --chip-c1: var(--st-slate); --chip-c2: var(--st-slate); }
 
-/* ── Gradient-tinted table header row (apply to the <thead> or its <tr>) ── */
+/* ── Table header: quiet hairline, no tint, no text-shadow ── */
 tr.gx-table-head,
 .gx-table-head {
-  background: linear-gradient(90deg,
-    rgba(var(--gx-accent-from), 0.12),
-    rgba(var(--gx-accent-to), 0.06) 55%,
-    transparent);
-  box-shadow: inset 0 -1px 0 rgba(var(--gx-accent-from), 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  background: hsl(var(--muted) / 0.5);
+  box-shadow: inset 0 -1px 0 hsl(var(--border));
 }
-.gx-table-head th { text-shadow: 0 0 12px rgba(var(--gx-accent-from), 0.25); }
+.gx-table-head th { text-shadow: none; }
 
-/* ── Table body row hover glow ── */
-.gx-row-hover tbody tr { transition: background-color 0.15s ease, box-shadow 0.15s ease; }
+/* ── Table row hover: quiet ── */
+.gx-row-hover tbody tr { transition: background-color 0.15s ease; }
 .gx-row-hover tbody tr:hover {
-  background-color: rgba(var(--gx-accent-from), 0.05);
-  box-shadow: inset 2px 0 0 rgba(var(--gx-accent-from), 0.35), 0 0 16px rgba(var(--gx-accent-from), 0.05);
+  background-color: hsl(var(--foreground) / 0.03);
+  box-shadow: inset 2px 0 0 rgba(var(--st-amber), 0.55);
 }
 
-/* ── Glass panel: accent gradient border + inner grain ── */
+/* ── Panel (glass): flat graphite + hairline ── */
 .gx-panel {
   position: relative;
-  border: 1px solid transparent;
-  border-radius: 1rem;
-  background:
-    linear-gradient(165deg, rgba(26, 12, 44, 0.72) 0%, rgba(10, 6, 20, 0.86) 100%) padding-box,
-    linear-gradient(135deg,
-      rgba(var(--gx-accent-from), 0.42),
-      rgba(var(--gx-accent-to), 0.26) 55%,
-      rgba(var(--gx-accent-mid), 0.30)) border-box;
-  box-shadow:
-    0 0 22px rgba(var(--gx-accent-from), 0.09),
-    0 12px 42px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border: 1px solid hsl(var(--border));
+  border-radius: var(--radius-panel);
+  background: var(--gx-card-bg);
+  box-shadow: var(--gx-glow-outer);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
 }
-.gx-panel::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0.05;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 180px 180px;
-}
+.gx-panel::after { content: none; }
 
-/* ── Stat card: corner accent glow + top-right gradient tick ── */
+/* ── Stat decoration: retired ── */
 .gx-stat { position: relative; overflow: hidden; }
-.gx-stat::before {
-  content: '';
-  position: absolute;
-  top: -45%; right: -20%;
-  width: 75%; height: 150%;
-  pointer-events: none;
-  background: radial-gradient(50% 50% at 60% 42%, rgba(var(--gx-accent-from), 0.16), transparent 70%);
-  filter: blur(16px);
-}
-.gx-stat::after {
-  content: '';
-  position: absolute;
-  top: 0; right: 12%;
-  width: 5rem; height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, transparent, rgba(var(--gx-accent-to), 0.75));
-  pointer-events: none;
-}
+.gx-stat::before { content: none; }
+.gx-stat::after { content: none; }
 
-/* ── Hover glow driven by the page accent vars ── */
+/* ── Hover: quiet lift, no glow ── */
 .gx-glow-hover {
   transition: box-shadow 0.25s ease, border-color 0.25s ease;
 }
 .gx-glow-hover:hover {
-  box-shadow:
-    0 0 20px rgba(var(--gx-accent-from), 0.16),
-    0 0 46px rgba(var(--gx-accent-to), 0.09),
-    0 12px 40px rgba(0, 0, 0, 0.40);
+  box-shadow: var(--gx-glow-outer-strong);
+  border-color: hsl(var(--muted-foreground) / 0.30);
 }
 
-/* ── Accent-driven primary button (pair with gx-gradient-pan for motion) ── */
+/* ── Primary button: solid amber, graphite text ── */
 .gx-btn-accent {
-  background-image: linear-gradient(115deg,
-    rgb(var(--gx-accent-from)) 0%,
-    rgb(var(--gx-accent-mid)) 42%,
-    rgb(var(--gx-accent-to)) 100%);
-  box-shadow:
-    0 0 18px rgba(var(--gx-accent-from), 0.30),
-    0 8px 26px rgba(var(--gx-accent-to), 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.20);
+  background-image: none;
+  background-color: rgb(var(--st-amber));
+  color: #0A0C10;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
   border: none;
 }
+.gx-btn-accent:hover { background-color: rgba(242, 169, 59, 0.88); }
 
-/* ── Soft aurora tint for empty / error / placeholder states ── */
+/* ── Empty/error tint: neutral ── */
 .gx-empty-tint {
-  background: radial-gradient(62% 82% at 50% 28%, rgba(var(--gx-accent-from), 0.07), transparent 74%);
+  background: none;
 }
 
-/* ── Full-viewport page aurora backdrop (fixed, -z, very subtle).
-   Positioning via utilities in Layout; this class paints + drifts. ── */
+/* ── Page aurora backdrop: retired ── */
 .gx-aurora-page {
   pointer-events: none;
-  background:
-    radial-gradient(55% 45% at 10% 4%, rgba(var(--gx-accent-from), 0.07), transparent 72%),
-    radial-gradient(45% 40% at 92% 8%, rgba(var(--gx-accent-mid), 0.05), transparent 72%),
-    radial-gradient(50% 45% at 86% 95%, rgba(var(--gx-accent-to), 0.06), transparent 72%),
-    radial-gradient(40% 40% at 5% 92%, rgba(var(--gx-accent-from), 0.05), transparent 74%);
+  background: transparent;
 }
 .gx-aurora-page::before,
-.gx-aurora-page::after {
-  content: '';
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(110px);
-  will-change: transform;
-}
-.gx-aurora-page::before {
-  width: 42vmax; height: 42vmax;
-  top: -14vmax; left: -9vmax;
-  background: radial-gradient(circle at 35% 35%, rgba(var(--gx-accent-from), 0.10), transparent 62%);
-}
-.gx-aurora-page::after {
-  width: 36vmax; height: 36vmax;
-  bottom: -14vmax; right: -10vmax;
-  background: radial-gradient(circle at 55% 45%, rgba(var(--gx-accent-to), 0.08), transparent 62%);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .gx-aurora-page::before { animation: gx-aurora-drift-1 34s ease-in-out infinite alternate; }
-  .gx-aurora-page::after  { animation: gx-aurora-drift-3 42s ease-in-out infinite alternate; }
-}
+.gx-aurora-page::after { content: none; }
 
-/* ── Sidebar active nav pill (accent gradient + glow) ── */
+/* ── Aurora primitives: retired (names kept for call sites) ── */
+.gx-aurora { background: transparent; }
+.gx-aurora-blob { display: none; }
+
+/* ── Sidebar active nav pill: amber tint, hairline ── */
 .gx-nav-pill {
-  background:
-    linear-gradient(135deg, rgba(var(--gx-accent-from), 0.16), rgba(var(--gx-accent-to), 0.10)) padding-box,
-    linear-gradient(135deg, rgba(var(--gx-accent-from), 0.45), rgba(var(--gx-accent-to), 0.30)) border-box;
-  border: 1px solid transparent;
-  box-shadow: 0 0 16px rgba(var(--gx-accent-from), 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: rgba(var(--st-amber), 0.10);
+  border: 1px solid rgba(var(--st-amber), 0.25);
+  box-shadow: none;
 }
 .gx-nav-hover:hover {
-  background: rgba(var(--gx-accent-from), 0.07);
-  box-shadow: inset 0 0 0 1px rgba(var(--gx-accent-from), 0.12), 0 0 14px rgba(var(--gx-accent-from), 0.10);
+  background: hsl(var(--foreground) / 0.04);
+  box-shadow: none;
 }
 
 /* ── Collapsible sidebar rail (app shell): eased width morph between the
@@ -1027,230 +741,185 @@ tr.gx-table-head,
   }
 }
 
-/* ── Topbar gradient hairline bottom (element itself stays glassy) ── */
+/* ── Topbar hairline bottom (neutral) ── */
 .gx-topbar-line { position: relative; }
 .gx-topbar-line::after {
   content: '';
   position: absolute;
   left: 0; right: 0; bottom: -1px;
   height: 1px;
-  background: linear-gradient(90deg,
-    transparent,
-    rgba(var(--gx-accent-from), 0.45) 18%,
-    rgba(var(--gx-accent-to), 0.30) 50%,
-    rgba(var(--gx-accent-from), 0.30) 82%,
-    transparent);
+  background: hsl(var(--border));
   pointer-events: none;
 }
 
+/* ── Hairline divider — neutral ── */
+.gx-hairline {
+  height: 1px;
+  background: hsl(var(--border));
+}
+
+/* ── Film-grain noise overlay — retired ── */
+.gx-noise::after { content: none; }
+
+/* ── Hero image mask (fades the bottom into the page base) ── */
+.gx-hero-mask {
+  -webkit-mask-image: linear-gradient(to bottom, #000 58%, transparent 99%);
+  mask-image: linear-gradient(to bottom, #000 58%, transparent 99%);
+}
+
+/* ── Gradient border card: flat graphite surface ── */
+.card-gradient-border {
+  --gx-aurora-surface: var(--gx-card-bg);
+  border: 1px solid hsl(var(--border));
+  background: var(--gx-card-bg);
+}
+.gx-card.card-gradient-border:hover { border-color: hsl(var(--muted-foreground) / 0.28); }
+
+/* ── Top sheen: retired ── */
+.gx-top-sheen { position: relative; }
+.gx-top-sheen::before { content: none; }
+
+/* ── Refined focus ring (opt-in utility) ── */
+.gx-focus-ring:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px hsl(var(--background)), 0 0 0 3px rgba(242, 169, 59, 0.55);
+}
+
+/* ── Reduced motion: freeze decorative infinite loops app-wide ── */
+@media (prefers-reduced-motion: reduce) {
+  .scanning-line, .scanner-ring::before, .pulse-ring, .gx-kiosk-glow,
+  .gx-skeleton::after {
+    animation: none !important;
+  }
+}
+
+/* ── Tabular numerals helper — for genuinely tabular data ── */
+.tab-nums { font-variant-numeric: tabular-nums; }
+
 /* ============================================================
-   ATTENDX DUAL-THEME ENGINE — LIGHT MODE PARITY
-   The app was born dark-native. Instead of touching every
-   surface by hand, the light theme re-skins the entire design
-   system through CSS-variable remaps + targeted class
-   overrides under `html:not(.dark)`:
+   PALETTE CONSOLIDATION — one identity, no per-page chemistry.
+   Tailwind 4 utilities resolve colors through CSS custom
+   properties, so re-pointing the hue vars re-skins every page at
+   once without touching the markup:
 
-   1. All gx glow/panel/aurora elevation tokens become paper-
-      friendly (violet shadows instead of black).
-   2. Status inks darken for WCAG AA legibility on white.
-   3. PASTEL ACCENT REMAP — Tailwind emits its palette as CSS
-      vars, so pale "on-dark" accents (violet-200, fuchsia-300,
-      emerald-300 …) are re-pointed at their deep stops in light
-      mode. Every page inherits readable accent ink for free.
-   4. Class-level overrides for hardcoded dark surfaces.
+   * violet / purple / fuchsia / cyan  → neutral graphite ink
+     (they were decorative "domain accents", never status)
+   * emerald → the ONE present green (#4ADE80 family)
+   * rose    → the ONE absent red (#E8524F family)
+   * orange / yellow → the amber family (#F2A93B)
+   ============================================================ */
+:root {
+  --ax-graphite-200: #C3C8D0;
+  --ax-graphite-300: #A6ADB8;
+  --ax-graphite-400: #8B92A0;
+  --ax-graphite-500: #6E7583;
+  --ax-graphite-600: #565D69;
+  --ax-graphite-700: #434A55;
+}
+.dark {
+  /* decorative hues → graphite */
+  --color-violet-100: #E4E7EB; --color-violet-200: #C3C8D0; --color-violet-300: #A6ADB8;
+  --color-violet-400: #8B92A0; --color-violet-500: #6E7583; --color-violet-600: #565D69;
+  --color-violet-700: #434A55; --color-violet-800: #363C46; --color-violet-900: #2A3038;
+  --color-purple-100: #E4E7EB; --color-purple-200: #C3C8D0; --color-purple-300: #A6ADB8;
+  --color-purple-400: #8B92A0; --color-purple-500: #6E7583; --color-purple-600: #565D69;
+  --color-purple-700: #434A55; --color-purple-800: #363C46; --color-purple-900: #2A3038;
+  --color-fuchsia-100: #E4E7EB; --color-fuchsia-200: #C3C8D0; --color-fuchsia-300: #A6ADB8;
+  --color-fuchsia-400: #8B92A0; --color-fuchsia-500: #6E7583; --color-fuchsia-600: #565D69;
+  --color-fuchsia-700: #434A55; --color-fuchsia-800: #363C46; --color-fuchsia-900: #2A3038;
+  --color-cyan-100: #E4E7EB; --color-cyan-200: #C3C8D0; --color-cyan-300: #A6ADB8;
+  --color-cyan-400: #8B92A0; --color-cyan-500: #6E7583; --color-cyan-600: #565D69;
+  --color-cyan-700: #434A55; --color-cyan-800: #363C46; --color-cyan-900: #2A3038;
+  /* amber is THE signature accent — one hue, one family */
+  --color-amber-100: #FCEBD1; --color-amber-200: #FAD9A8; --color-amber-300: #F7C97C;
+  --color-amber-400: #F2A93B; --color-amber-500: #E09828; --color-amber-600: #C27E1D;
+  --color-amber-700: #9A640F; --color-amber-800: #7C5010; --color-amber-900: #634109;
+  /* emerald consolidates into the present green */
+  --color-emerald-200: #BBECC9; --color-emerald-300: #8DE8AC; --color-emerald-400: #4ADE80;
+  --color-emerald-500: #34C973; --color-emerald-600: #27A65D; --color-emerald-700: #1F7A47;
+  /* rose consolidates into the absent red */
+  --color-rose-200: #F6C2C1; --color-rose-300: #F19492; --color-rose-400: #E8524F;
+  --color-rose-500: #D64542; --color-rose-600: #B93B38; --color-rose-700: #8F2E2C;
+  /* orange / yellow consolidate into the amber family */
+  --color-orange-200: #FAD9A8; --color-orange-300: #F7C97C; --color-orange-400: #F2A93B;
+  --color-orange-500: #E09828; --color-orange-600: #C27E1D; --color-orange-700: #9A640F;
+  --color-yellow-200: #FAD9A8; --color-yellow-300: #F7C97C; --color-yellow-400: #F2A93B;
+  --color-yellow-500: #E09828; --color-yellow-600: #C27E1D; --color-yellow-700: #9A640F;
+}
+html:not(.dark) {
+  /* decorative hues → graphite ink (same family, daylight legible) */
+  --color-violet-100: #EDEFF2; --color-violet-200: #D5D9DF; --color-violet-300: #565D69;
+  --color-violet-400: #434A55; --color-violet-500: #363C46; --color-violet-600: #2A3038;
+  --color-violet-700: #22262E; --color-violet-800: #1A1E24; --color-violet-900: #12151A;
+  --color-purple-100: #EDEFF2; --color-purple-200: #D5D9DF; --color-purple-300: #565D69;
+  --color-purple-400: #434A55; --color-purple-500: #363C46; --color-purple-600: #2A3038;
+  --color-purple-700: #22262E; --color-purple-800: #1A1E24; --color-purple-900: #12151A;
+  --color-fuchsia-100: #EDEFF2; --color-fuchsia-200: #D5D9DF; --color-fuchsia-300: #565D69;
+  --color-fuchsia-400: #434A55; --color-fuchsia-500: #363C46; --color-fuchsia-600: #2A3038;
+  --color-fuchsia-700: #22262E; --color-fuchsia-800: #1A1E24; --color-fuchsia-900: #12151A;
+  --color-cyan-100: #EDEFF2; --color-cyan-200: #D5D9DF; --color-cyan-300: #565D69;
+  --color-cyan-400: #434A55; --color-cyan-500: #363C46; --color-cyan-600: #2A3038;
+  --color-cyan-700: #22262E; --color-cyan-800: #1A1E24; --color-cyan-900: #12151A;
+  /* functional hues → deep stops for AA on paper */
+  --color-emerald-200: #B8E3C6; --color-emerald-300: #4CAF7C; --color-emerald-400: #27865A;
+  --color-emerald-500: #1F7A47; --color-emerald-600: #186339; --color-emerald-700: #124D2D;
+  --color-rose-200: #F3BDBB; --color-rose-300: #D95350; --color-rose-400: #C04542;
+  --color-rose-500: #A93B38; --color-rose-600: #8F2E2C; --color-rose-700: #732523;
+  /* amber — deep stops for AA on paper */
+  --color-amber-200: #F2D9B4; --color-amber-300: #B47818; --color-amber-400: #9A640F;
+  --color-amber-500: #85550C; --color-amber-600: #6E460A; --color-amber-700: #583808;
+  --color-orange-200: #F2D9B4; --color-orange-300: #B47818; --color-orange-400: #9A640F;
+  --color-orange-500: #85550C; --color-orange-600: #6E460A; --color-orange-700: #583808;
+  --color-yellow-200: #F2D9B4; --color-yellow-300: #B47818; --color-yellow-400: #9A640F;
+  --color-yellow-500: #85550C; --color-yellow-600: #6E460A; --color-yellow-700: #583808;
+}
 
-   Dark mode needs NO overrides — every definition above stays.
+/* ============================================================
+   LIGHT MODE PARITY — the graphite identity holds in daylight.
+   Paper surfaces, graphite ink, deep amber for AA contrast.
    ============================================================ */
 html { color-scheme: light; }
 html.dark { color-scheme: dark; }
 
 html:not(.dark) {
-  /* ── 1. gx elevation tokens → paper-friendly ─────────────── */
-  --gx-card-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.97) 0%, rgba(250, 247, 255, 0.99) 100%);
-  --gx-glow-outer: 0 0 24px rgba(139, 92, 246, 0.07), 0 8px 40px rgba(88, 28, 135, 0.10);
-  --gx-glow-outer-strong: 0 0 28px rgba(139, 92, 246, 0.16), 0 10px 46px rgba(88, 28, 135, 0.17);
-  --gx-glow-border: 1px solid rgba(139, 92, 246, 0.20);
-  --gx-glow-border-strong: 1px solid rgba(139, 92, 246, 0.34);
+  --gx-card-bg: hsl(var(--card));
+  --gx-glow-outer: 0 4px 16px rgba(10, 12, 16, 0.06);
+  --gx-glow-outer-strong: 0 8px 24px rgba(10, 12, 16, 0.10);
+  --gx-glow-border: 1px solid hsl(var(--border));
+  --gx-glow-border-strong: 1px solid hsl(220 9% 80%);
   --gx-inner-border: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --gx-glow-aurora: 0 0 24px rgba(139, 92, 246, 0.12), 0 0 56px rgba(232, 66, 176, 0.08), 0 12px 48px rgba(88, 28, 135, 0.14);
-  --gx-glow-aurora-strong: 0 0 34px rgba(139, 92, 246, 0.20), 0 0 72px rgba(232, 66, 176, 0.12), 0 16px 56px rgba(88, 28, 135, 0.18);
-  --gx-focus-ring: 0 0 0 1px rgba(255, 255, 255, 0.95), 0 0 0 3px rgba(139, 92, 246, 0.42), 0 0 20px rgba(139, 92, 246, 0.22);
-  --gx-aurora-surface: linear-gradient(165deg, rgba(255, 255, 255, 0.95) 0%, rgba(250, 246, 255, 0.98) 100%);
+  --gx-focus-ring: 0 0 0 1px rgba(255, 255, 255, 0.95), 0 0 0 3px rgba(180, 118, 20, 0.45);
 
-  /* ── 2. status inks → deep, AA-legible on light surfaces ─── */
-  --st-green: 21, 128, 61;
-  --st-amber: 180, 83, 9;
-  --st-red: 201, 37, 37;
-  --st-purple: 122, 58, 237;
-  --st-cyan: 14, 116, 144;
-  --st-slate: 90, 90, 118;
-
-  /* ── 3. pastel accent remap (pale stops → deep stops) ────── */
-  --color-violet-200: var(--color-violet-700);
-  --color-violet-300: var(--color-violet-700);
-  --color-purple-200: var(--color-purple-700);
-  --color-purple-300: var(--color-purple-800);
-  --color-purple-400: var(--color-purple-700);
-  --color-fuchsia-200: var(--color-fuchsia-700);
-  --color-fuchsia-300: var(--color-fuchsia-700);
-  --color-fuchsia-400: var(--color-fuchsia-600);
-  --color-emerald-300: var(--color-emerald-700);
-  --color-emerald-200: var(--color-emerald-700);
-  --color-teal-300: var(--color-teal-700);
-  --color-cyan-300: var(--color-cyan-700);
-  --color-amber-200: var(--color-amber-700);
-  --color-amber-300: var(--color-amber-700);
-  --color-orange-300: var(--color-orange-700);
-  --color-rose-300: var(--color-rose-700);
-  --color-red-300: var(--color-red-700);
-  --color-green-300: var(--color-green-700);
-  --color-lime-300: var(--color-lime-700);
-  --color-yellow-300: var(--color-yellow-700);
-  --color-yellow-200: var(--color-yellow-700);
+  /* status inks → deep, AA-legible on light surfaces */
+  --st-green: 22, 138, 78;
+  --st-amber: 154, 100, 15;
+  --st-red: 201, 42, 39;
+  --st-purple: 82, 86, 96;
+  --st-cyan: 82, 86, 96;
+  --st-slate: 82, 86, 96;
+  --st-ink: 24, 28, 36;
 }
 
-/* ── 4. class-level light overrides ────────────────────────── */
 html:not(.dark) .glass-panel {
   background: rgba(255, 255, 255, 0.78);
-  border-color: rgba(139, 92, 246, 0.18);
-  box-shadow: 0 8px 32px rgba(88, 28, 135, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border-color: hsl(var(--border));
+  box-shadow: 0 8px 32px rgba(10, 12, 16, 0.06);
 }
-html:not(.dark) .glow-purple { box-shadow: 0 0 20px rgba(139, 92, 246, 0.16), 0 0 60px rgba(139, 92, 246, 0.08); }
-html:not(.dark) .glow-purple-sm { box-shadow: 0 0 10px rgba(139, 92, 246, 0.20), 0 0 20px rgba(139, 92, 246, 0.10); }
-html:not(.dark) .text-glow { text-shadow: 0 0 16px rgba(139, 92, 246, 0.35); }
-html:not(.dark) .text-glow-sm { text-shadow: 0 0 8px rgba(139, 92, 246, 0.28); }
-html:not(.dark) .particle {
-  background: #7C3AED;
-  box-shadow: 0 0 6px rgba(124, 58, 237, 0.55), 0 0 12px rgba(124, 58, 237, 0.30);
-}
-html:not(.dark) .scanning-line {
-  background: linear-gradient(90deg, transparent, #7C3AED, #A855F7, #7C3AED, transparent);
-  box-shadow: 0 0 12px rgba(124, 58, 237, 0.55), 0 0 30px rgba(124, 58, 237, 0.30);
-}
-html:not(.dark) .scanner-ring {
-  border-color: rgba(124, 58, 237, 0.45);
-  box-shadow: 0 0 25px rgba(124, 58, 237, 0.22), inset 0 0 25px rgba(124, 58, 237, 0.09);
-}
-html:not(.dark) .scanner-ring::before {
-  border-top-color: #7C3AED;
-  border-right-color: rgba(124, 58, 237, 0.32);
-}
-html:not(.dark) .pulse-ring { border-color: #7C3AED; }
-html:not(.dark) .animated-border::after { opacity: 0.45; }
-html:not(.dark) .gx-gradient-text {
-  background: linear-gradient(92deg, #5B21B6 0%, #6D28D9 38%, #9333EA 72%, #C026D3 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-}
-html:not(.dark) .gx-gradient-text-green {
-  background: linear-gradient(92deg, #065F46 0%, #059669 60%, #10B981 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-}
-html:not(.dark) .text-gradient {
-  background: linear-gradient(94deg, #6D28D9 0%, #A21CAF 30%, #E11D48 56%, #B45309 80%, #0F766E 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-}
-html:not(.dark) .gx-accent-text {
-  background: linear-gradient(94deg,
-    color-mix(in oklab, rgb(var(--gx-accent-from)) 78%, #2A1245) 0%,
-    color-mix(in oklab, rgb(var(--gx-accent-from)) 82%, #000) 42%,
-    color-mix(in oklab, rgb(var(--gx-accent-to)) 80%, #000) 82%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-}
-html:not(.dark) .gx-title-gradient {
-  background: linear-gradient(94deg,
-    color-mix(in oklab, rgb(var(--gx-accent-from)) 80%, #2A1245) 0%,
-    color-mix(in oklab, rgb(var(--gx-accent-from)) 84%, #000) 36%,
-    color-mix(in oklab, rgb(var(--gx-accent-mid)) 82%, #000) 62%,
-    color-mix(in oklab, rgb(var(--gx-accent-to)) 80%, #000) 84%,
-    rgb(var(--gx-accent-to)) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-}
-html:not(.dark) .card-gradient-border {
-  --gx-aurora-surface: linear-gradient(165deg, rgba(255, 255, 255, 0.95) 0%, rgba(250, 246, 255, 0.98) 100%);
-}
-html:not(.dark) .gx-panel {
-  background:
-    linear-gradient(165deg, rgba(255, 255, 255, 0.84) 0%, rgba(252, 250, 255, 0.93) 100%) padding-box,
-    linear-gradient(135deg,
-      rgba(var(--gx-accent-from), 0.40),
-      rgba(var(--gx-accent-to), 0.24) 55%,
-      rgba(var(--gx-accent-mid), 0.28)) border-box;
-  box-shadow:
-    0 0 22px rgba(var(--gx-accent-from), 0.07),
-    0 12px 42px rgba(88, 28, 135, 0.10),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-html:not(.dark) .gx-panel::after { opacity: 0.035; }
-html:not(.dark) .gx-table-head { box-shadow: inset 0 -1px 0 rgba(var(--gx-accent-from), 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.75); }
-html:not(.dark) .gx-table-head th { text-shadow: none; }
-html:not(.dark) .gx-nav-pill { box-shadow: 0 0 16px rgba(var(--gx-accent-from), 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.85); }
-html:not(.dark) .heatmap-cell { outline: 1px solid rgba(88, 28, 135, 0.07); }
-html:not(.dark) .heatmap-cell:hover { outline: 1px solid rgba(124, 58, 237, 0.65); }
-html:not(.dark) .hm-empty { background: rgba(139, 92, 246, 0.12); }
-html:not(.dark) .gx-mesh::before,
-html:not(.dark) .gx-mesh::after { opacity: 0.10; }
-html:not(.dark) .gx-aurora-blob-1 { background: radial-gradient(circle at 35% 35%, rgba(155, 91, 255, 0.16), transparent 62%); }
-html:not(.dark) .gx-aurora-blob-2 { background: radial-gradient(circle at 60% 40%, rgba(232, 66, 176, 0.11), transparent 62%); }
-html:not(.dark) .gx-aurora-blob-3 { background: radial-gradient(circle at 50% 60%, rgba(45, 212, 191, 0.09), transparent 62%); }
-html:not(.dark) .gx-aurora-page::before { background: radial-gradient(circle at 35% 35%, rgba(var(--gx-accent-from), 0.07), transparent 62%); }
-html:not(.dark) .gx-aurora-page::after { background: radial-gradient(circle at 55% 45%, rgba(var(--gx-accent-to), 0.05), transparent 62%); }
+html:not(.dark) .gx-page-header::after { background: hsl(var(--border)); }
 html:not(.dark) .gx-btn-accent {
-  box-shadow:
-    0 0 18px rgba(var(--gx-accent-from), 0.22),
-    0 8px 26px rgba(var(--gx-accent-to), 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  background-color: rgb(154, 100, 15);
+  color: #FFFFFF;
 }
-html:not(.dark) .gx-glow-hover:hover {
-  box-shadow:
-    0 0 20px rgba(var(--gx-accent-from), 0.10),
-    0 0 46px rgba(var(--gx-accent-to), 0.06),
-    0 12px 40px rgba(88, 28, 135, 0.11);
+html:not(.dark) .gx-btn-accent:hover { background-color: rgb(138, 89, 13); }
+html:not(.dark) .gx-nav-pill {
+  background: rgba(154, 100, 15, 0.09);
+  border-color: rgba(154, 100, 15, 0.25);
 }
-html:not(.dark) .gx-kiosk-glow {
-  animation-name: gx-kiosk-glow-light;
-}
-@keyframes gx-kiosk-glow-light {
-  0%, 100% { box-shadow: 0 0 30px rgba(139, 92, 246, 0.12), 0 0 80px rgba(139, 92, 246, 0.06); }
-  50%      { box-shadow: 0 0 44px rgba(139, 92, 246, 0.22), 0 0 120px rgba(139, 92, 246, 0.10); }
-}
-html:not(.dark) .stat-card-accent::before,
-html:not(.dark) .gx-card-accent::before {
-  background: linear-gradient(180deg, #7C3AED, #A855F7, transparent);
-}
-
-/* ── scrollbars + selection in daylight ───────────────────── */
-html:not(.dark) ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.55); }
-html:not(.dark) ::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, rgba(139, 92, 246, 0.35), rgba(232, 66, 176, 0.28));
-  background-clip: padding-box;
-}
-html:not(.dark) ::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, rgba(139, 92, 246, 0.55), rgba(232, 66, 176, 0.45));
-  background-clip: padding-box;
-}
-html:not(.dark) { scrollbar-color: rgba(139, 92, 246, 0.35) rgba(255, 255, 255, 0.7); }
-html:not(.dark) ::selection { background: rgba(139, 92, 246, 0.22); color: hsl(270 34% 12%); }
+html:not(.dark) ::selection { background: rgba(180, 118, 20, 0.22); color: hsl(225 15% 10%); }
+html:not(.dark) .gx-hero-panel { background: hsl(var(--card)); }
 
 /* ============================================================
    THEME SWITCH ANIMATION
-   ThemeProvider briefly mounts `theme-anim` on <html> so the
-   palette cross-fades instead of snapping. Reduced-motion users
-   get an instant switch.
    ============================================================ */
 html.theme-anim,
 html.theme-anim *,
