@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, attendanceLogsTable, studentsTable, classroomsTable, faceEncodingsTable, matchReviewsTable } from "@workspace/db";
+import { db, attendanceLogsTable, studentsTable, classroomsTable, faceEncodingsTable, matchReviewsTable, jobsTable } from "@workspace/db";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { requireAuth } from "../lib/auth";
 
@@ -188,6 +188,110 @@ router.get("/reports/summary", requireAuth, async (req, res): Promise<void> => {
       return Array.from(byDay.entries()).map(([day, v]) => ({ day, ...v })).sort((a, b) => a.day.localeCompare(b.day));
     })(),
   });
+});
+
+// ── Phase 8 Section 5.4: bulk-scan quality per camera device ─────
+// Aggregates gate_camera_batch job metadata (brightness stats, consensus
+// limits, commit/review/skip outcomes) so the Confidence Heatmap report can
+// surface patterns like "this gate camera consistently underperforms in
+// morning glare" as an actionable per-device row instead of a per-student
+// stat. Honest data only: batches that never completed are skipped, and
+// devices with no brightness telemetry show null values (never guessed).
+router.get("/reports/scan-quality", requireAuth, async (req, res): Promise<void> => {
+  const days = Math.min(120, Math.max(7, Number(req.query.days ?? 14)));
+  const start = new Date();
+  start.setDate(start.getDate() - days);
+  start.setHours(0, 0, 0, 0);
+
+  const rows = await db
+    .select({
+      payload: jobsTable.payload,
+      result: jobsTable.result,
+      createdAt: jobsTable.createdAt,
+    })
+    .from(jobsTable)
+    .where(and(
+      eq(jobsTable.type, "gate_camera_batch"),
+      eq(jobsTable.worker, "gate-camera"),
+      eq(jobsTable.status, "done"),
+      gte(jobsTable.createdAt, start),
+    ))
+    .orderBy(desc(jobsTable.createdAt))
+    .limit(2000);
+
+  const byDevice = new Map<string, {
+    deviceId: string;
+    batches: number;
+    frames: number;
+    detected: number;
+    committed: number;
+    reviewQueued: number;
+    skipped: number;
+    overlapSuppressed: number;
+    brightnessSum: number;
+    brightnessN: number;
+    lowLightBatches: number;
+    lastBatchAt: string | null;
+  }>();
+
+  for (const row of rows) {
+    const deviceId = typeof row.payload?.deviceId === "string" ? row.payload.deviceId : "unknown";
+    const result = (row.result ?? {}) as Record<string, unknown>;
+    const brightness = (row.payload?.brightness ?? result.brightness) as { avg?: number; lowLightFrames?: number } | null;
+    const detected = Number(result.detectedCount ?? Number(row.payload?.descriptorCount ?? 0));
+    const committed = Number(result.committedCount ?? (Array.isArray(result.matched) ? result.matched.length : 0));
+    const reviewQueued = Number(result.reviewQueued ?? 0);
+    const skipped = Number(result.skipped ?? 0);
+    const overlapSuppressed = Number(result.overlapSuppressed ?? 0);
+    const frameCount = Number(row.payload?.frameCount ?? 0);
+
+    const agg = byDevice.get(deviceId) ?? {
+      deviceId,
+      batches: 0,
+      frames: 0,
+      detected: 0,
+      committed: 0,
+      reviewQueued: 0,
+      skipped: 0,
+      overlapSuppressed: 0,
+      brightnessSum: 0,
+      brightnessN: 0,
+      lowLightBatches: 0,
+      lastBatchAt: null as string | null,
+    };
+    agg.batches += 1;
+    agg.frames += frameCount;
+    agg.detected += detected;
+    agg.committed += committed;
+    agg.reviewQueued += reviewQueued;
+    agg.skipped += skipped;
+    agg.overlapSuppressed += overlapSuppressed;
+    if (brightness && typeof brightness.avg === "number" && Number.isFinite(brightness.avg)) {
+      agg.brightnessSum += brightness.avg;
+      agg.brightnessN += 1;
+      if ((brightness.lowLightFrames ?? 0) > 0 || brightness.avg < 60) agg.lowLightBatches += 1;
+    }
+    const at = row.createdAt.toISOString();
+    if (!agg.lastBatchAt || at > agg.lastBatchAt) agg.lastBatchAt = at;
+    byDevice.set(deviceId, agg);
+  }
+
+  const devices = Array.from(byDevice.values()).map((d) => ({
+    deviceId: d.deviceId,
+    batches: d.batches,
+    frames: d.frames,
+    detected: d.detected,
+    committed: d.committed,
+    reviewQueued: d.reviewQueued,
+    skipped: d.skipped,
+    overlapSuppressed: d.overlapSuppressed,
+    avgBrightness: d.brightnessN ? Number((d.brightnessSum / d.brightnessN).toFixed(1)) : null,
+    lowLightShare: d.batches ? Number((d.lowLightBatches / d.batches).toFixed(2)) : null,
+    commitRate: d.detected ? Number((d.committed / d.detected).toFixed(3)) : null,
+    lastBatchAt: d.lastBatchAt,
+  })).sort((a, b) => b.batches - a.batches);
+
+  res.json({ days, devices, totalBatches: rows.length });
 });
 
 export default router;

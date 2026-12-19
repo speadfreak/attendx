@@ -27,6 +27,7 @@ import gatesRouter from "./gates";
 import arduinoRouter from "./arduino";
 import opsConsoleRouter from "./ops-console";
 import hrRouter from "./hr";
+import escalationsRouter from "./escalations";
 
 const router: IRouter = Router();
 
@@ -58,5 +59,6 @@ router.use(gatesRouter);
 router.use(arduinoRouter);
 router.use(opsConsoleRouter);
 router.use(hrRouter);
+router.use(escalationsRouter);
 
 export default router;

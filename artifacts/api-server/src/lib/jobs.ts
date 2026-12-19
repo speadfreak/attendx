@@ -1,5 +1,5 @@
 import { and, asc, eq, sql } from "drizzle-orm";
-import { db, jobsTable, studentsTable, classroomsTable } from "@workspace/db";
+import { db, jobsTable, studentsTable, classroomsTable, attendanceEscalationsTable } from "@workspace/db";
 import { logger } from "./logger";
 import { writeAudit } from "./audit";
 import { sendSms, SmsDeliveryError } from "./sms";
@@ -103,9 +103,20 @@ async function runServerJob(job: ClaimedServerJob): Promise<void> {
 
     const studentId = Number(job.payload.studentId);
     const status = String(job.payload.status);
-    if (!Number.isInteger(studentId) || !isAttendanceSmsStatus(status)) {
+    // Phase 8: escalation/digest jobs carry a PRE-RENDERED message (tier
+    // template with {absence_count}… already filled by the engine).
+    const rawMessage = job.payload.message;
+    const overrideMessage = typeof rawMessage === "string" && rawMessage.trim().length > 0 && rawMessage.length <= 600
+      ? rawMessage.trim()
+      : null;
+    if (!Number.isInteger(studentId) || (!isAttendanceSmsStatus(status) && !overrideMessage)) {
       throw new Error("Invalid attendance notification job payload");
     }
+    // Optional escalation linkage — the job stamps the sms_logs row id back
+    // onto the attendance_escalations audit row once the send resolves.
+    const escalationId = Number.isInteger(Number(job.payload.escalationId)) && Number(job.payload.escalationId) > 0
+      ? Number(job.payload.escalationId)
+      : null;
     const [student] = await db.select().from(studentsTable).where(eq(studentsTable.id, studentId));
     if (!student) throw new Error("Student no longer exists");
 
@@ -132,14 +143,14 @@ async function runServerJob(job: ClaimedServerJob): Promise<void> {
     }
 
     // Keep the event time and format it in the school's timezone, not the
-    // server timezone (UTC on Vercel).
-    const message = await buildStatusMessage(
-      status,
+    // server timezone (UTC on Vercel). Escalation messages arrive pre-rendered.
+    const message = overrideMessage ?? (await buildStatusMessage(
+      status as "present" | "late" | "absent",
       student.name,
       classroomName,
       markedAt,
       timezone,
-    );
+    ));
 
     let delivery: Awaited<ReturnType<typeof sendSms>> | null = null;
     try {
@@ -187,11 +198,19 @@ async function runServerJob(job: ClaimedServerJob): Promise<void> {
       .update(jobsTable)
       .set({
         status: "done",
-        result: { deliveryStatus: "sent", provider: delivery?.provider ?? null },
+        result: { deliveryStatus: "sent", provider: delivery?.provider ?? null, smsLogId: delivery?.logId ?? null },
         error: null,
         completedAt: new Date(),
       })
       .where(eq(jobsTable.id, job.id));
+
+    // Phase 8: link the honest sms_logs row onto the escalation audit row.
+    if (escalationId != null && delivery?.logId) {
+      await db
+        .update(attendanceEscalationsTable)
+        .set({ smsLogId: delivery.logId })
+        .where(eq(attendanceEscalationsTable.id, escalationId));
+    }
 
     publishEvent("job.updated", { jobId: job.id, type: job.type, status: "done", worker: "api" });
     // NO SIMULATED DATA IN LIVE FEEDS: with no real gateway configured the
@@ -249,9 +268,22 @@ export function startServerJobWorker(): void {
       .then(({ runAbsentSweep }) => runAbsentSweep({ respectOncePerDay: true }))
       .catch((err) => logger.warn({ err }, "background absent sweep failed"));
   };
+  // Phase 8: the chronic-attendance escalation sweep shares the same minute
+  // tick + day-key guard (it self-skips until after the absent sweep ran).
+  let lastEscalationCheck = 0;
+  const maybeEscalation = () => {
+    const now = Date.now();
+    if (now - lastEscalationCheck < 60_000) return;
+    lastEscalationCheck = now;
+    void import("./absent-sweep")
+      .then(() => import("./escalation-engine"))
+      .then(({ runEscalationSweep }) => runEscalationSweep({ respectOncePerDay: true }))
+      .catch((err) => logger.warn({ err }, "background escalation sweep failed"));
+  };
   const timer = setInterval(() => {
     void processOneServerJob();
     maybeSweep();
+    maybeEscalation();
   }, 1500);
   timer.unref?.();
   void processOneServerJob();

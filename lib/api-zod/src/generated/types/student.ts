@@ -5,6 +5,7 @@
  * AttendX intelligent attendance and Pi operations API
  * OpenAPI spec version: 0.1.0
  */
+import type { StudentStream } from "./studentStream";
 
 export interface Student {
   id: number;
@@ -19,6 +20,15 @@ export interface Student {
   photoUrl: string | null;
   /** @nullable */
   qrCode: string | null;
+  /**
+   * Phase 8 — only populated for grades 11/12 (natural/social)
+   * @nullable
+   */
+  stream?: StudentStream;
+  /** Phase 8 — admin override; the escalation engine never touches paused students */
+  escalationPaused?: boolean;
+  /** Phase 8 — opt-in weekly attendance summary SMS for the parent */
+  weeklyDigest?: boolean;
   hasFaceEncoding: boolean;
   createdAt: string;
 }

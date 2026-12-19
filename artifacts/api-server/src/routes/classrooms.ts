@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, classroomsTable, studentsTable, classroomSeatsTable } from "@workspace/db";
+import { db, classroomsTable, studentsTable, classroomSeatsTable, GRADE_VALUES, SECTION_LETTERS, STREAM_VALUES } from "@workspace/db";
 import { and, asc, eq, count } from "drizzle-orm";
 import { z } from "zod/v4";
 import {
@@ -13,6 +13,39 @@ import { requireAuth } from "../lib/auth";
 import { writeAudit } from "../lib/audit";
 
 const router = Router();
+
+// ── Phase 8: structured grade/section/stream validation ─────────
+// grade   : 9..12 or null (legacy free-form rooms stay legal)
+// section : single letter from SECTION_LETTERS (A..Q minus F) or null
+// stream  : natural|social — ONLY legal when grade is 11 or 12
+const structuredSectionInput = z
+  .object({
+    grade: z.number().int().nullable().optional(),
+    section: z.string().nullable().optional(),
+    stream: z.string().nullable().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.grade != null && value.grade !== 0 && !GRADE_VALUES.includes(value.grade as (typeof GRADE_VALUES)[number])) {
+      ctx.addIssue({ code: "custom", message: "grade must be one of 9, 10, 11, 12 (or null for a non-structured room)" });
+    }
+    if (value.section != null && value.section !== "" && !SECTION_LETTERS.includes(value.section as (typeof SECTION_LETTERS)[number])) {
+      ctx.addIssue({ code: "custom", message: "section must be a letter A–Q excluding F" });
+    }
+    if (value.stream != null && value.stream !== "" && !STREAM_VALUES.includes(value.stream as (typeof STREAM_VALUES)[number])) {
+      ctx.addIssue({ code: "custom", message: "stream must be 'natural' or 'social'" });
+    }
+    if (value.stream != null && value.stream !== "" && (value.grade == null || value.grade < 11)) {
+      ctx.addIssue({ code: "custom", message: "stream applies only to grades 11 and 12" });
+    }
+  });
+
+function normalizeSectionFields(input: { grade?: number | null; section?: string | null; stream?: string | null }) {
+  return {
+    grade: input.grade ?? null,
+    section: input.section === "" || input.section === undefined ? null : input.section ?? null,
+    stream: input.stream === "" || input.stream === undefined ? null : input.stream ?? null,
+  };
+}
 
 // ── Seating map ─────────────────────────────────────────────────
 const seatsInput = z.object({
@@ -108,6 +141,9 @@ router.get("/classrooms", requireAuth, async (_req, res): Promise<void> => {
       name: classroomsTable.name,
       description: classroomsTable.description,
       teacherName: classroomsTable.teacherName,
+      grade: classroomsTable.grade,
+      section: classroomsTable.section,
+      stream: classroomsTable.stream,
       createdAt: classroomsTable.createdAt,
       studentCount: count(studentsTable.id),
     })
@@ -121,6 +157,9 @@ router.get("/classrooms", requireAuth, async (_req, res): Promise<void> => {
     name: r.name,
     description: r.description ?? null,
     teacherName: r.teacherName ?? null,
+    grade: r.grade ?? null,
+    section: r.section ?? null,
+    stream: r.stream ?? null,
     studentCount: Number(r.studentCount),
     createdAt: r.createdAt.toISOString(),
   })));
@@ -132,12 +171,27 @@ router.post("/classrooms", requireAuth, async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [classroom] = await db.insert(classroomsTable).values(parsed.data).returning();
+  const structured = structuredSectionInput.safeParse({
+    grade: (parsed.data as { grade?: number | null }).grade ?? null,
+    section: (parsed.data as { section?: string | null }).section ?? null,
+    stream: (parsed.data as { stream?: string | null }).stream ?? null,
+  });
+  if (!structured.success) {
+    res.status(400).json({ error: structured.error.issues.map((i) => i.message).join("; ") });
+    return;
+  }
+  const [classroom] = await db
+    .insert(classroomsTable)
+    .values({ ...parsed.data, ...normalizeSectionFields(structured.data) })
+    .returning();
   res.status(201).json({
     id: classroom.id,
     name: classroom.name,
     description: classroom.description ?? null,
     teacherName: classroom.teacherName ?? null,
+    grade: classroom.grade ?? null,
+    section: classroom.section ?? null,
+    stream: classroom.stream ?? null,
     studentCount: 0,
     createdAt: classroom.createdAt.toISOString(),
   });
@@ -155,6 +209,9 @@ router.get("/classrooms/:id", requireAuth, async (req, res): Promise<void> => {
       name: classroomsTable.name,
       description: classroomsTable.description,
       teacherName: classroomsTable.teacherName,
+      grade: classroomsTable.grade,
+      section: classroomsTable.section,
+      stream: classroomsTable.stream,
       createdAt: classroomsTable.createdAt,
       studentCount: count(studentsTable.id),
     })
@@ -173,6 +230,9 @@ router.get("/classrooms/:id", requireAuth, async (req, res): Promise<void> => {
     name: r.name,
     description: r.description ?? null,
     teacherName: r.teacherName ?? null,
+    grade: r.grade ?? null,
+    section: r.section ?? null,
+    stream: r.stream ?? null,
     studentCount: Number(r.studentCount),
     createdAt: r.createdAt.toISOString(),
   });
@@ -189,9 +249,18 @@ router.patch("/classrooms/:id", requireAuth, async (req, res): Promise<void> => 
     res.status(400).json({ error: body.error.message });
     return;
   }
+  const structured = structuredSectionInput.safeParse({
+    grade: (body.data as { grade?: number | null }).grade ?? null,
+    section: (body.data as { section?: string | null }).section ?? null,
+    stream: (body.data as { stream?: string | null }).stream ?? null,
+  });
+  if (!structured.success) {
+    res.status(400).json({ error: structured.error.issues.map((i) => i.message).join("; ") });
+    return;
+  }
   const [classroom] = await db
     .update(classroomsTable)
-    .set(body.data)
+    .set({ ...body.data, ...normalizeSectionFields(structured.data) })
     .where(eq(classroomsTable.id, params.data.id))
     .returning();
   if (!classroom) {
@@ -203,6 +272,9 @@ router.patch("/classrooms/:id", requireAuth, async (req, res): Promise<void> => 
     name: classroom.name,
     description: classroom.description ?? null,
     teacherName: classroom.teacherName ?? null,
+    grade: classroom.grade ?? null,
+    section: classroom.section ?? null,
+    stream: classroom.stream ?? null,
     studentCount: 0,
     createdAt: classroom.createdAt.toISOString(),
   });

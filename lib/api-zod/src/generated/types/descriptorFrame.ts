@@ -9,4 +9,11 @@ import type { FaceDescriptor } from "./faceDescriptor";
 
 export interface DescriptorFrame {
   descriptors: FaceDescriptor[];
+  /** Phase 8 — detector face rects [x, y, w, h] aligned with descriptors (null when unavailable); enables spatial overlap dedup */
+  boxes?: (number[] | null)[];
+  /**
+   * Phase 8 — average frame brightness 0-255 (lighting resilience telemetry)
+   * @nullable
+   */
+  brightness?: number | null;
 }

@@ -5,6 +5,8 @@
  * AttendX intelligent attendance and Pi operations API
  * OpenAPI spec version: 0.1.0
  */
+import type { ClassroomGrade } from "./classroomGrade";
+import type { ClassroomStream } from "./classroomStream";
 
 export interface Classroom {
   id: number;
@@ -13,6 +15,21 @@ export interface Classroom {
   description: string | null;
   /** @nullable */
   teacherName: string | null;
+  /**
+   * Phase 8 — structured secondary section grade; null = legacy free-form room
+   * @nullable
+   */
+  grade?: ClassroomGrade;
+  /**
+   * Phase 8 — section letter A–Q excluding F
+   * @nullable
+   */
+  section?: string | null;
+  /**
+   * Phase 8 — only for grades 11/12; sections are distinct per stream
+   * @nullable
+   */
+  stream?: ClassroomStream;
   studentCount: number;
   createdAt: string;
 }

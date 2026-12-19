@@ -65,14 +65,98 @@ export interface StudentSummary {
     classroomId: number | null;
     photoUrl: string | null;
     hasFaceEncoding: boolean;
+    stream?: string | null;
+    escalationPaused?: boolean;
+    escalationPauseReason?: string | null;
+    weeklyDigest?: boolean;
   };
   heatmap: Array<{ day: string; status: string; method: string; confidence: number | null }>;
   streaks: { current: number; longest: number };
   stats: { present: number; late: number; absent: number; marked: number; rate: number | null };
   confidenceTrend: Array<{ at: string; confidence: number; source: string }>;
   sms: Array<{ id: number; message: string; status: string; provider: string; sentAt: string }>;
+  escalation: {
+    id: number;
+    tier: number;
+    status: string;
+    triggerDate: string;
+    countsAtTrigger: Record<string, number>;
+    parentReply: string | null;
+    parentRepliedAt: string | null;
+    totalEscalations: number;
+  } | null;
   qr: { active: boolean; serial?: string; expiresAt?: string | null; version?: number; lastScanAt?: string | null; scans?: number };
   seat: { seatLabel: string; rowIdx: number; colIdx: number } | null;
+}
+
+// ── Phase 8: escalation workflow types ─────────────────────────
+
+export interface EscalationCase {
+  id: number;
+  studentId: number;
+  studentName: string;
+  studentRef: string;
+  parentPhone: string;
+  classroomId: number | null;
+  classroomName: string | null;
+  grade: number | null;
+  stream: string | null;
+  escalationPaused: boolean;
+  escalationPauseReason: string | null;
+  weeklyDigest: boolean;
+  tier: 1 | 2 | 3;
+  triggerDate: string;
+  daysOpen: number;
+  countsAtTrigger: { absenceCount?: number; lateCount?: number; windowDays?: number; attendanceRate?: number };
+  status: "active" | "resolved" | "suppressed";
+  parentReply: string | null;
+  parentRepliedAt: string | null;
+  smsStatus: string | null;
+  smsSentAt: string | null;
+  resolvedByName: string | null;
+  resolvedAt: string | null;
+}
+
+export interface EscalationSummary {
+  tier1: number;
+  tier2: number;
+  tier3: number;
+  parentReplied: number;
+  paused: number;
+  resolvedThisWeek: number;
+}
+
+export interface EscalationRunResult {
+  evaluated: number;
+  tier1Fired: number;
+  tier2Fired: number;
+  tier3Fired: number;
+  improvementSent: number;
+  digestSent: number;
+  skippedPaused: number;
+  skippedCooldown: number;
+  skippedReason?: string | null;
+}
+
+export interface ScanQualityDevice {
+  deviceId: string;
+  batches: number;
+  frames: number;
+  detected: number;
+  committed: number;
+  reviewQueued: number;
+  skipped: number;
+  overlapSuppressed: number;
+  avgBrightness: number | null;
+  lowLightShare: number | null;
+  commitRate: number | null;
+  lastBatchAt: string | null;
+}
+
+export interface ScanQualityReport {
+  days: number;
+  devices: ScanQualityDevice[];
+  totalBatches: number;
 }
 
 export interface QrIssueRow {
@@ -408,6 +492,18 @@ export interface SystemSettingsExtended {
   smsDefaultCountry: string;
   /** AfroMessage Sender Name shown as FROM (null → default short code) */
   smsAfroSenderName: string | null;
+  // ── Phase 8: escalation engine ──
+  lateWarningThreshold: number;
+  absenceWarningThreshold: number;
+  absenceUrgentThreshold: number;
+  rollingWindowDays: number;
+  escalationCooldownDays: number;
+  improvementStreakDays: number;
+  weeklyDigestEnabled: boolean;
+  weeklyDigestDay: number;
+  // ── Phase 8: bulk scan accuracy ──
+  bulkMinConsecutiveFrames: number;
+  bulkOverlapIouLimit: number;
   updatedAt: string | null;
 }
 
@@ -430,6 +526,16 @@ export interface SystemSettingsPatch {
   smsDefaultCountry?: string;
   /** AfroMessage Sender Name (2-11 letters/digits) — empty string clears */
   smsAfroSenderName?: string;
+  lateWarningThreshold?: number;
+  absenceWarningThreshold?: number;
+  absenceUrgentThreshold?: number;
+  rollingWindowDays?: number;
+  escalationCooldownDays?: number;
+  improvementStreakDays?: number;
+  weeklyDigestEnabled?: boolean;
+  weeklyDigestDay?: number;
+  bulkMinConsecutiveFrames?: number;
+  bulkOverlapIouLimit?: number;
 }
 
 // ── Absence Risk Radar (Phase 5) ─────────────────────────────────
@@ -830,9 +936,44 @@ export const api = {
   auditLogs: (limit = 150) => get<AuditRow[]>(`/audit-logs?limit=${limit}`),
   search: (q: string) => get<SearchResults>(`/search?q=${encodeURIComponent(q)}`),
 
-  smsTemplates: () => get<{ present: string; late: string; absent: string }>("/sms-templates"),
-  saveSmsTemplates: (templates: { present?: string; late?: string; absent?: string }) =>
-    put<{ present: string; late: string; absent: string }>("/sms-templates", templates),
+  smsTemplates: () =>
+    get<{
+      present: string; late: string; absent: string;
+      escalation_t1: string; escalation_t2: string; escalation_t3: string;
+      improvement: string; weekly_digest: string;
+    }>("/sms-templates"),
+  saveSmsTemplates: (templates: {
+    present?: string; late?: string; absent?: string;
+    escalation_t1?: string; escalation_t2?: string; escalation_t3?: string;
+    improvement?: string; weekly_digest?: string;
+  }) =>
+    put<{
+      present: string; late: string; absent: string;
+      escalation_t1: string; escalation_t2: string; escalation_t3: string;
+      improvement: string; weekly_digest: string;
+    }>("/sms-templates", templates),
+
+  // ── Phase 8: escalation workflow ──
+  escalations: (params?: { tier?: number; status?: string; sort?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.tier) q.set("tier", String(params.tier));
+    if (params?.status) q.set("status", params.status);
+    if (params?.sort) q.set("sort", params.sort);
+    const qs = q.toString();
+    return get<EscalationCase[]>(`/escalations${qs ? `?${qs}` : ""}`);
+  },
+  escalationSummary: () => get<EscalationSummary>("/escalations/summary"),
+  resolveEscalation: (id: number, note?: string) =>
+    post<{ ok: boolean; id: number; status: string }>(`/escalations/${id}/resolve`, { note: note?.trim() || undefined }),
+  runEscalationSweep: (force = false) =>
+    post<EscalationRunResult>("/escalations/run", { force }),
+  pauseStudentEscalation: (studentId: number, reason: string) =>
+    post<{ ok: boolean; studentId: number; escalationPaused: boolean }>(`/students/${studentId}/escalation-pause`, { reason }),
+  resumeStudentEscalation: (studentId: number) =>
+    post<{ ok: boolean; studentId: number; escalationPaused: boolean }>(`/students/${studentId}/escalation-resume`, {}),
+
+  // ── Phase 8: bulk scan quality report ──
+  scanQuality: (days = 14) => get<ScanQualityReport>(`/reports/scan-quality?days=${days}`),
 
   absentSweep: () => post<{ markedAbsent: number; smsQueued: number }>("/attendance/absent-sweep"),
 

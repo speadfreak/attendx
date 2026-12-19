@@ -32,6 +32,8 @@ tags:
     description: Low-confidence attendance review
   - name: system
     description: Device settings and telemetry
+  - name: escalations
+    description: Phase 8 chronic attendance escalation workflow
 paths:
   /healthz:
     get:
@@ -1001,6 +1003,217 @@ paths:
                 items:
                   $ref: "#/components/schemas/AuditLogEntry"
 
+  /escalations:
+    get:
+      operationId: listEscalations
+      tags: [escalations]
+      summary: Escalation Dashboard case list (latest escalation per student)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tier
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+            enum: [1, 2, 3, null]
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [active, resolved, suppressed]
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [tier_desc, tier_asc, recent, oldest, name]
+      responses:
+        "200":
+          description: Escalation cases
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EscalationCase"
+
+  /escalations/summary:
+    get:
+      operationId: getEscalationSummary
+      tags: [escalations]
+      summary: Per-tier active counts + intervention stats
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EscalationSummary"
+
+  /escalations/run:
+    post:
+      operationId: runEscalationSweep
+      tags: [escalations]
+      summary: Manually trigger the chronic-attendance escalation sweep
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EscalationRunInput"
+      responses:
+        "200":
+          description: Sweep result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EscalationRunResult"
+
+  /escalations/{id}/resolve:
+    post:
+      operationId: resolveEscalation
+      tags: [escalations]
+      summary: Mark an escalation resolved (parent followed up) — logs who and when
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveEscalationBody"
+      responses:
+        "200":
+          description: Resolved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  id:
+                    type: integer
+                  status:
+                    type: string
+        "404":
+          description: No active escalation with this id
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /students/{id}/escalation-pause:
+    post:
+      operationId: pauseStudentEscalation
+      tags: [escalations]
+      summary: Pause the escalation engine for a student (reason required, audited)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EscalationPauseBody"
+      responses:
+        "200":
+          description: Paused
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  studentId:
+                    type: integer
+                  escalationPaused:
+                    type: boolean
+                  reason:
+                    type: string
+        "404":
+          description: Student not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /students/{id}/escalation-resume:
+    post:
+      operationId: resumeStudentEscalation
+      tags: [escalations]
+      summary: Clear the escalation pause for a student
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Resumed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  studentId:
+                    type: integer
+                  escalationPaused:
+                    type: boolean
+        "404":
+          description: Student not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /reports/scan-quality:
+    get:
+      operationId: getScanQuality
+      tags: [reports]
+      summary: Per-device bulk-scan quality (brightness, consensus, commit rate)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 7
+            maximum: 120
+      responses:
+        "200":
+          description: Scan quality aggregates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanQualityReport"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1089,6 +1302,16 @@ components:
           type: ["string", "null"]
         qrCode:
           type: ["string", "null"]
+        stream:
+          type: ["string", "null"]
+          enum: [natural, social, null]
+          description: Phase 8 — only populated for grades 11/12 (natural/social)
+        escalationPaused:
+          type: boolean
+          description: Phase 8 — admin override; the escalation engine never touches paused students
+        weeklyDigest:
+          type: boolean
+          description: Phase 8 — opt-in weekly attendance summary SMS for the parent
         hasFaceEncoding:
           type: boolean
         createdAt:
@@ -1118,6 +1341,10 @@ components:
           type: string
         photoUrl:
           type: ["string", "null"]
+        stream:
+          type: ["string", "null"]
+          enum: [natural, social, null]
+          description: Only legal for grades 11/12; a stream on a grade 9/10 row is rejected
       required:
         - name
         - studentId
@@ -1134,6 +1361,10 @@ components:
           type: string
         photoUrl:
           type: ["string", "null"]
+        stream:
+          type: ["string", "null"]
+          enum: [natural, social, null]
+          description: Only legal for grades 11/12; auto-derived from the classroom when omitted
 
     Classroom:
       type: object
@@ -1146,6 +1377,17 @@ components:
           type: ["string", "null"]
         teacherName:
           type: ["string", "null"]
+        grade:
+          type: ["integer", "null"]
+          enum: [9, 10, 11, 12, null]
+          description: Phase 8 — structured secondary section grade; null = legacy free-form room
+        section:
+          type: ["string", "null"]
+          description: Phase 8 — section letter A–Q excluding F
+        stream:
+          type: ["string", "null"]
+          enum: [natural, social, null]
+          description: Phase 8 — only for grades 11/12; sections are distinct per stream
         studentCount:
           type: integer
         createdAt:
@@ -1167,6 +1409,16 @@ components:
           type: ["string", "null"]
         teacherName:
           type: ["string", "null"]
+        grade:
+          type: ["integer", "null"]
+          enum: [9, 10, 11, 12, null]
+        section:
+          type: ["string", "null"]
+          description: Letter A–Q excluding F
+        stream:
+          type: ["string", "null"]
+          enum: [natural, social, null]
+          description: Only legal when grade is 11 or 12
       required:
         - name
 
@@ -1684,6 +1936,20 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FaceDescriptor"
+        boxes:
+          type: array
+          description: Phase 8 — detector face rects [x, y, w, h] aligned with descriptors (null when unavailable); enables spatial overlap dedup
+          items:
+            oneOf:
+              - type: array
+                minItems: 4
+                maxItems: 4
+                items:
+                  type: number
+              - type: "null"
+        brightness:
+          type: ["number", "null"]
+          description: Phase 8 — average frame brightness 0-255 (lighting resilience telemetry)
       required: [descriptors]
 
     BulkMatchInput:
@@ -1793,6 +2059,44 @@ components:
         fanMode:
           type: string
           enum: [auto, on, off]
+        lateWarningThreshold:
+          type: integer
+          minimum: 1
+          maximum: 60
+        absenceWarningThreshold:
+          type: integer
+          minimum: 1
+          maximum: 60
+        absenceUrgentThreshold:
+          type: integer
+          minimum: 2
+          maximum: 90
+        rollingWindowDays:
+          type: integer
+          minimum: 7
+          maximum: 120
+        escalationCooldownDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+        improvementStreakDays:
+          type: integer
+          minimum: 2
+          maximum: 30
+        weeklyDigestEnabled:
+          type: boolean
+        weeklyDigestDay:
+          type: integer
+          minimum: 0
+          maximum: 6
+        bulkMinConsecutiveFrames:
+          type: integer
+          minimum: 1
+          maximum: 5
+        bulkOverlapIouLimit:
+          type: number
+          minimum: 0.3
+          maximum: 0.95
         updatedAt:
           type: ["string", "null"]
           format: date-time
@@ -1809,6 +2113,48 @@ components:
           type: integer
           minimum: 1
           maximum: 365
+        lateWarningThreshold:
+          type: integer
+          minimum: 1
+          maximum: 60
+        absenceWarningThreshold:
+          type: integer
+          minimum: 1
+          maximum: 60
+        absenceUrgentThreshold:
+          type: integer
+          minimum: 2
+          maximum: 90
+          description: Must be higher than absenceWarningThreshold
+        rollingWindowDays:
+          type: integer
+          minimum: 7
+          maximum: 120
+        escalationCooldownDays:
+          type: integer
+          minimum: 1
+          maximum: 60
+        improvementStreakDays:
+          type: integer
+          minimum: 2
+          maximum: 30
+        weeklyDigestEnabled:
+          type: boolean
+        weeklyDigestDay:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 0 = Sunday … 6 = Saturday
+        bulkMinConsecutiveFrames:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Consecutive frames required before a bulk face match auto-commits
+        bulkOverlapIouLimit:
+          type: number
+          minimum: 0.3
+          maximum: 0.95
+          description: Faces whose boxes overlap (IoU) above this are contested, never auto-committed
       minProperties: 1
 
     FanOverrideInput:
@@ -1894,3 +2240,179 @@ components:
           type: string
           format: date-time
       required: [id, actorAdminId, actorName, action, targetType, targetId, payload, createdAt]
+
+    EscalationCounts:
+      type: object
+      description: Rolling-window counts at the moment the tier fired
+      properties:
+        absenceCount:
+          type: integer
+        lateCount:
+          type: integer
+        windowDays:
+          type: integer
+        attendanceRate:
+          type: integer
+          description: 0-100
+      required: [absenceCount, lateCount, windowDays, attendanceRate]
+
+    EscalationCase:
+      type: object
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: integer
+        studentName:
+          type: string
+        studentRef:
+          type: string
+        parentPhone:
+          type: string
+        classroomId:
+          type: ["integer", "null"]
+        classroomName:
+          type: ["string", "null"]
+        grade:
+          type: ["integer", "null"]
+        stream:
+          type: ["string", "null"]
+          enum: [natural, social, null]
+        escalationPaused:
+          type: boolean
+        escalationPauseReason:
+          type: ["string", "null"]
+        weeklyDigest:
+          type: boolean
+        tier:
+          type: integer
+          enum: [1, 2, 3]
+        triggerDate:
+          type: string
+          format: date-time
+        daysOpen:
+          type: integer
+        countsAtTrigger:
+          $ref: "#/components/schemas/EscalationCounts"
+        status:
+          type: string
+          enum: [active, resolved, suppressed]
+        parentReply:
+          type: ["string", "null"]
+        parentRepliedAt:
+          type: ["string", "null"]
+        smsStatus:
+          type: ["string", "null"]
+        smsSentAt:
+          type: ["string", "null"]
+        resolvedByName:
+          type: ["string", "null"]
+        resolvedAt:
+          type: ["string", "null"]
+      required: [id, studentId, studentName, studentRef, parentPhone, classroomId, classroomName, grade, stream, escalationPaused, weeklyDigest, tier, triggerDate, daysOpen, countsAtTrigger, status]
+
+    EscalationSummary:
+      type: object
+      properties:
+        tier1:
+          type: integer
+        tier2:
+          type: integer
+        tier3:
+          type: integer
+        parentReplied:
+          type: integer
+        paused:
+          type: integer
+        resolvedThisWeek:
+          type: integer
+      required: [tier1, tier2, tier3, parentReplied, paused, resolvedThisWeek]
+
+    EscalationRunInput:
+      type: object
+      properties:
+        force:
+          type: boolean
+          description: Bypass the once-per-day guard (manual demo trigger)
+
+    EscalationRunResult:
+      type: object
+      properties:
+        evaluated:
+          type: integer
+        tier1Fired:
+          type: integer
+        tier2Fired:
+          type: integer
+        tier3Fired:
+          type: integer
+        improvementSent:
+          type: integer
+        digestSent:
+          type: integer
+        skippedPaused:
+          type: integer
+        skippedCooldown:
+          type: integer
+        skippedReason:
+          type: ["string", "null"]
+      required: [evaluated, tier1Fired, tier2Fired, tier3Fired, improvementSent, digestSent, skippedPaused, skippedCooldown]
+
+    ResolveEscalationBody:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 500
+
+    EscalationPauseBody:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Required — logged to the audit trail
+      required: [reason]
+
+    ScanQualityDevice:
+      type: object
+      properties:
+        deviceId:
+          type: string
+        batches:
+          type: integer
+        frames:
+          type: integer
+        detected:
+          type: integer
+        committed:
+          type: integer
+        reviewQueued:
+          type: integer
+        skipped:
+          type: integer
+        overlapSuppressed:
+          type: integer
+        avgBrightness:
+          type: ["number", "null"]
+        lowLightShare:
+          type: ["number", "null"]
+        commitRate:
+          type: ["number", "null"]
+        lastBatchAt:
+          type: ["string", "null"]
+      required: [deviceId, batches, frames, detected, committed, reviewQueued, skipped, overlapSuppressed]
+
+    ScanQualityReport:
+      type: object
+      properties:
+        days:
+          type: integer
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScanQualityDevice"
+        totalBatches:
+          type: integer
+      required: [days, devices, totalBatches]

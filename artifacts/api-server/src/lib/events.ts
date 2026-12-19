@@ -28,6 +28,15 @@ export interface LiveEvent {
     | "settings.updated"
     | "gate.alert"
     | "gate.integrity"
+    // Phase 8: chronic attendance escalation workflow
+    | "escalation.fired"
+    | "escalation.sweep"
+    | "escalation.resolved"
+    | "escalation.paused"
+    | "escalation.resumed"
+    | "escalation.improvement"
+    | "escalation.digest"
+    | "escalation.parent_replied"
     | "heartbeat";
   payload: Record<string, unknown>;
   at: string;

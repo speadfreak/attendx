@@ -47,7 +47,23 @@ const settingsInput = z.object({
   smsDefaultCountry: z.string().trim().regex(/^\+[1-9]\d{0,2}$/, "Expected country code, e.g. +251").optional(),
   // AfroMessage Sender Name — empty string clears; 2-11 letters/digits/-/_
   smsAfroSenderName: z.union([z.literal(""), z.string().trim().regex(/^[A-Za-z0-9_-]{2,11}$/, "Sender Name: 2-11 letters/digits (e.g. ATTENDX), verified in the AfroMessage dashboard")]).optional(),
-}).refine((value) => Object.keys(value).length > 0, "At least one setting is required");
+  // ── Phase 8: chronic escalation engine ──
+  lateWarningThreshold: z.number().int().min(1).max(60).optional(),
+  absenceWarningThreshold: z.number().int().min(1).max(60).optional(),
+  absenceUrgentThreshold: z.number().int().min(2).max(90).optional(),
+  rollingWindowDays: z.number().int().min(7).max(120).optional(),
+  escalationCooldownDays: z.number().int().min(1).max(60).optional(),
+  improvementStreakDays: z.number().int().min(2).max(30).optional(),
+  weeklyDigestEnabled: z.boolean().optional(),
+  weeklyDigestDay: z.number().int().min(0).max(6).optional(),
+  // ── Phase 8: bulk scan accuracy ──
+  bulkMinConsecutiveFrames: z.number().int().min(1).max(5).optional(),
+  bulkOverlapIouLimit: z.number().min(0.3).max(0.95).optional(),
+}).refine((value) => Object.keys(value).length > 0, "At least one setting is required")
+  .refine(
+    (value) => value.absenceUrgentThreshold === undefined || value.absenceWarningThreshold === undefined || value.absenceUrgentThreshold > value.absenceWarningThreshold,
+    "absenceUrgentThreshold must be higher than absenceWarningThreshold",
+  );
 const fanInput = z.object({ mode: z.enum(["auto", "on", "off"]) });
 const decisionInput = z.object({
   decision: z.enum(["approve", "reject", "reassign"]),
@@ -485,6 +501,12 @@ router.put("/sms-templates", requireAdminLevel, async (req, res): Promise<void> 
     present: z.string().min(1).max(400).optional(),
     late: z.string().min(1).max(400).optional(),
     absent: z.string().min(1).max(400).optional(),
+    // Phase 8: escalation tiers + improvement + weekly digest
+    escalation_t1: z.string().min(1).max(400).optional(),
+    escalation_t2: z.string().min(1).max(400).optional(),
+    escalation_t3: z.string().min(1).max(400).optional(),
+    improvement: z.string().min(1).max(400).optional(),
+    weekly_digest: z.string().min(1).max(400).optional(),
   }).refine((v) => Object.keys(v).length > 0, "At least one template is required").safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 

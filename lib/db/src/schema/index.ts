@@ -15,3 +15,4 @@ export * from "./classroom_seats";
 export * from "./gate";
 export * from "./gates";
 export * from "./fraud_signals";
+export * from "./attendance_escalations";

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, studentsTable, classroomsTable, faceEncodingsTable, attendanceLogsTable, smsLogsTable, qrIssuesTable, classroomSeatsTable } from "@workspace/db";
+import { db, studentsTable, classroomsTable, faceEncodingsTable, attendanceLogsTable, smsLogsTable, qrIssuesTable, classroomSeatsTable, attendanceEscalationsTable, STREAM_VALUES } from "@workspace/db";
 import { and, desc, eq, gte, ilike, isNull, isNotNull, or, sql } from "drizzle-orm";
 import {
   ListStudentsQueryParams,
@@ -17,12 +17,44 @@ import { issueForStudents } from "../lib/qr-issue";
 
 const router = Router();
 
+// ── Phase 8: stream resolution ──────────────────────────────────
+// A stream value is only legal for grades 11/12; for those grades the
+// classroom's own stream ("11-Natural-A") is authoritative and a copy-paste
+// stream on a 9th/10th grade row is rejected outright.
+async function resolveStudentStream(
+  classroomId: number | null | undefined,
+  rawStream: string | null | undefined,
+): Promise<{ stream: string | null; error: string | null }> {
+  if (rawStream != null && rawStream !== "" && !STREAM_VALUES.includes(rawStream as (typeof STREAM_VALUES)[number])) {
+    return { stream: null, error: "stream must be 'natural' or 'social'" };
+  }
+  const explicit = rawStream === "" || rawStream === undefined ? null : rawStream;
+  if (classroomId) {
+    const [cls] = await db
+      .select({ grade: classroomsTable.grade, stream: classroomsTable.stream })
+      .from(classroomsTable)
+      .where(eq(classroomsTable.id, classroomId))
+      .limit(1);
+    if (cls) {
+      if (cls.grade != null && cls.grade <= 10 && explicit) {
+        return { stream: null, error: "Stream only applies to grades 11-12 (grade " + cls.grade + " has no streams)" };
+      }
+      if (cls.grade != null && cls.grade >= 11) {
+        return { stream: explicit ?? cls.stream ?? null, error: null };
+      }
+    }
+  }
+  return { stream: explicit, error: null };
+}
+
 // ── Bulk enrollment: CSV rows + client-extracted face descriptors ─
 const bulkRow = z.object({
   name: z.string().min(1).max(120),
   studentId: z.string().min(1).max(60),
   parentPhone: z.string().min(4).max(30),
   classroomId: z.number().int().positive().nullable().optional(),
+  // Phase 8: stream (natural|social) — validated against classroom grade
+  stream: z.enum(["natural", "social"]).nullable().optional(),
   faceDescriptor: z.array(z.number().finite()).length(128).nullable().optional(),
   photoDataUrl: z.string().max(3_000_000).nullable().optional(),
 });
@@ -44,11 +76,17 @@ router.post("/students/bulk", requireStaff, async (req, res): Promise<void> => {
 
   for (const row of parsed.data.rows) {
     try {
+      // Phase 8 stream validation (rejects stream on grade 9/10 rows early)
+      const streamResult = await resolveStudentStream(row.classroomId ?? null, row.stream ?? null);
+      if (streamResult.error) {
+        failed.push({ studentId: row.studentId, reason: streamResult.error });
+        continue;
+      }
       const [existing] = await db.select().from(studentsTable).where(eq(studentsTable.studentId, row.studentId)).limit(1);
       let studentRow = existing;
       if (existing) {
         const [u] = await db.update(studentsTable)
-          .set({ name: row.name, parentPhone: row.parentPhone, classroomId: row.classroomId ?? existing.classroomId })
+          .set({ name: row.name, parentPhone: row.parentPhone, classroomId: row.classroomId ?? existing.classroomId, stream: streamResult.stream })
           .where(eq(studentsTable.id, existing.id))
           .returning();
         studentRow = u;
@@ -60,6 +98,7 @@ router.post("/students/bulk", requireStaff, async (req, res): Promise<void> => {
           studentId: row.studentId,
           parentPhone: row.parentPhone,
           classroomId: row.classroomId ?? null,
+          stream: streamResult.stream,
           qrCode,
         }).returning();
         studentRow = ins;
@@ -208,6 +247,18 @@ router.get("/students/:id/summary", requireAuth, async (req, res): Promise<void>
   const absentCount = sortedDays.filter((d) => dayMap.get(d)!.status === "absent").length;
   const marked = presentCount + lateCount + absentCount;
 
+  // ── Phase 8: escalation state for the drawer (tier, reply, pause) ──
+  const [latestEscalation] = await db
+    .select()
+    .from(attendanceEscalationsTable)
+    .where(eq(attendanceEscalationsTable.studentId, studentId))
+    .orderBy(desc(attendanceEscalationsTable.triggerDate))
+    .limit(1);
+  const [escalationCountRow] = await db
+    .select({ n: sql<number>`count(*)`.mapWith(Number) })
+    .from(attendanceEscalationsTable)
+    .where(eq(attendanceEscalationsTable.studentId, studentId));
+
   res.json({
     student: {
       id: student.id,
@@ -217,12 +268,28 @@ router.get("/students/:id/summary", requireAuth, async (req, res): Promise<void>
       classroomId: student.classroomId,
       photoUrl: student.photoUrl,
       hasFaceEncoding: hasFace,
+      stream: student.stream,
+      escalationPaused: student.escalationPaused,
+      escalationPauseReason: student.escalationPauseReason,
+      weeklyDigest: student.weeklyDigest,
     },
     heatmap: sortedDays.map((day) => ({ day, ...dayMap.get(day)! })),
     streaks: { current: currentStreak, longest: longestStreak },
     stats: { present: presentCount, late: lateCount, absent: absentCount, marked, rate: marked ? (presentCount + lateCount) / marked : null },
     confidenceTrend,
     sms: sms.map((s) => ({ ...s, sentAt: s.sentAt.toISOString() })),
+    escalation: latestEscalation
+      ? {
+          id: latestEscalation.id,
+          tier: latestEscalation.tier,
+          status: latestEscalation.status,
+          triggerDate: latestEscalation.triggerDate.toISOString(),
+          countsAtTrigger: latestEscalation.countsAtTrigger,
+          parentReply: latestEscalation.parentReply,
+          parentRepliedAt: latestEscalation.parentRepliedAt?.toISOString() ?? null,
+          totalEscalations: escalationCountRow?.n ?? 0,
+        }
+      : null,
     qr: activeBadge
       ? { active: true, serial: activeBadge.serial, expiresAt: activeBadge.expiresAt?.toISOString() ?? null, version: activeBadge.version, lastScanAt: activeBadge.lastScanAt?.toISOString() ?? null, scans: activeBadge.scans }
       : { active: false },
@@ -285,6 +352,9 @@ router.get("/students", requireAuth, async (req, res): Promise<void> => {
       parentPhone: studentsTable.parentPhone,
       photoUrl: studentsTable.photoUrl,
       qrCode: studentsTable.qrCode,
+      stream: studentsTable.stream,
+      escalationPaused: studentsTable.escalationPaused,
+      weeklyDigest: studentsTable.weeklyDigest,
       hasEncoding: faceEncodingsTable.id,
       createdAt: studentsTable.createdAt,
     })
@@ -317,6 +387,9 @@ router.get("/students", requireAuth, async (req, res): Promise<void> => {
     parentPhone: r.parentPhone,
     photoUrl: r.photoUrl ?? null,
     qrCode: r.qrCode ?? null,
+    stream: r.stream ?? null,
+    escalationPaused: r.escalationPaused,
+    weeklyDigest: r.weeklyDigest,
     hasActiveQr: badgeByStudent.has(r.id),
     hasFaceEncoding: r.hasEncoding != null,
     createdAt: r.createdAt.toISOString(),
@@ -331,10 +404,16 @@ router.post("/students", requireAuth, async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  // Phase 8: stream validation (grade 9/10 reject streams; 11/12 auto-fill)
+  const streamResult = await resolveStudentStream(parsed.data.classroomId ?? null, (parsed.data as { stream?: string | null }).stream ?? null);
+  if (streamResult.error) {
+    res.status(400).json({ error: streamResult.error });
+    return;
+  }
   const qrCode = `QR-${parsed.data.studentId}-${Date.now()}`;
   const [student] = await db
     .insert(studentsTable)
-    .values({ ...parsed.data, qrCode })
+    .values({ ...parsed.data, stream: streamResult.stream, qrCode })
     .returning();
 
   res.status(201).json({
@@ -346,6 +425,7 @@ router.post("/students", requireAuth, async (req, res): Promise<void> => {
     parentPhone: student.parentPhone,
     photoUrl: student.photoUrl ?? null,
     qrCode: student.qrCode ?? null,
+    stream: student.stream ?? null,
     hasFaceEncoding: false,
     createdAt: student.createdAt.toISOString(),
   });
@@ -367,6 +447,9 @@ router.get("/students/:id", requireAuth, async (req, res): Promise<void> => {
       parentPhone: studentsTable.parentPhone,
       photoUrl: studentsTable.photoUrl,
       qrCode: studentsTable.qrCode,
+      stream: studentsTable.stream,
+      escalationPaused: studentsTable.escalationPaused,
+      weeklyDigest: studentsTable.weeklyDigest,
       hasEncoding: faceEncodingsTable.id,
       createdAt: studentsTable.createdAt,
     })
@@ -389,6 +472,9 @@ router.get("/students/:id", requireAuth, async (req, res): Promise<void> => {
     parentPhone: r.parentPhone,
     photoUrl: r.photoUrl ?? null,
     qrCode: r.qrCode ?? null,
+    stream: r.stream ?? null,
+    escalationPaused: r.escalationPaused,
+    weeklyDigest: r.weeklyDigest,
     hasFaceEncoding: r.hasEncoding != null,
     createdAt: r.createdAt.toISOString(),
   });
@@ -404,6 +490,21 @@ router.patch("/students/:id", requireAuth, async (req, res): Promise<void> => {
   if (!body.success) {
     res.status(400).json({ error: body.error.message });
     return;
+  }
+  // Phase 8: validate stream against the (possibly new) classroom
+  if ((body.data as { stream?: string | null }).stream !== undefined || body.data.classroomId !== undefined) {
+    const [current] = await db
+      .select({ classroomId: studentsTable.classroomId })
+      .from(studentsTable)
+      .where(eq(studentsTable.id, params.data.id))
+      .limit(1);
+    const targetClassroom = body.data.classroomId !== undefined ? body.data.classroomId : current?.classroomId ?? null;
+    const streamResult = await resolveStudentStream(targetClassroom, (body.data as { stream?: string | null }).stream ?? null);
+    if (streamResult.error) {
+      res.status(400).json({ error: streamResult.error });
+      return;
+    }
+    (body.data as { stream?: string | null }).stream = streamResult.stream;
   }
   const [student] = await db
     .update(studentsTable)
@@ -423,6 +524,7 @@ router.patch("/students/:id", requireAuth, async (req, res): Promise<void> => {
     parentPhone: student.parentPhone,
     photoUrl: student.photoUrl ?? null,
     qrCode: student.qrCode ?? null,
+    stream: student.stream ?? null,
     hasFaceEncoding: false,
     createdAt: student.createdAt.toISOString(),
   });

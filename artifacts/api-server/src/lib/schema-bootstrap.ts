@@ -249,10 +249,49 @@ CREATE INDEX IF NOT EXISTS idx_gate_devices_gate             ON gate_devices (as
 CREATE INDEX IF NOT EXISTS idx_gate_devices_seen             ON gate_devices (last_seen_at);
 `;
 
+// ----------------------------------------------------------------------------
+// 0010_phase8_escalation_streams.sql — Phase 8 chronic attendance escalation
+// + grade/section/stream model. Mirrored verbatim from
+// lib/db/migrations/0010_phase8_escalation_streams.sql.
+// ----------------------------------------------------------------------------
+const PHASE8_ESCALATION_STREAMS_SQL = `
+ALTER TABLE classrooms ADD COLUMN IF NOT EXISTS grade   INTEGER;
+ALTER TABLE classrooms ADD COLUMN IF NOT EXISTS section TEXT;
+ALTER TABLE classrooms ADD COLUMN IF NOT EXISTS stream  TEXT;
+
+ALTER TABLE students ADD COLUMN IF NOT EXISTS stream                        TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS escalation_paused             BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS escalation_pause_reason       TEXT;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS escalation_paused_at          TIMESTAMP WITH TIME ZONE;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS escalation_paused_by_admin_id INTEGER;
+ALTER TABLE students ADD COLUMN IF NOT EXISTS weekly_digest                 BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS attendance_escalations (
+  id                      SERIAL PRIMARY KEY,
+  student_id              INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  tier                    INTEGER NOT NULL,
+  trigger_date            TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+  counts_at_trigger       JSONB NOT NULL DEFAULT '{}'::jsonb,
+  sms_log_id              INTEGER REFERENCES sms_logs(id) ON DELETE SET NULL,
+  status                  TEXT NOT NULL DEFAULT 'active',
+  resolved_by_admin_id    INTEGER REFERENCES admins(id) ON DELETE SET NULL,
+  resolved_at             TIMESTAMP WITH TIME ZONE,
+  resolve_note            TEXT,
+  improvement_sms_sent_at TIMESTAMP WITH TIME ZONE,
+  parent_reply            TEXT,
+  parent_replied_at       TIMESTAMP WITH TIME ZONE,
+  created_at              TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_escalations_student_date ON attendance_escalations (student_id, trigger_date);
+CREATE INDEX IF NOT EXISTS idx_escalations_status_tier  ON attendance_escalations (status, tier);
+`;
+
 const MIGRATIONS: Array<{ name: string; sql: string }> = [
   { name: "0007_phase6_sms_geo_fraud", sql: PHASE6_MIGRATION_SQL },
   { name: "0008_sms_retry", sql: SMS_RETRY_MIGRATION_SQL },
   { name: "0009_gate_devices_and_indexes", sql: GATE_DEVICES_MIGRATION_SQL },
+  { name: "0010_phase8_escalation_streams", sql: PHASE8_ESCALATION_STREAMS_SQL },
 ];
 
 export interface EnsureSchemaResult {

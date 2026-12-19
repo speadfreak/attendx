@@ -1,25 +1,24 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, type HeatmapReport, type ReportSummary } from "@/lib/api";
+import { api, type HeatmapReport, type ReportSummary, type EscalationCase, type EscalationSummary, type ScanQualityReport } from "@/lib/api";
 import { GlowCard, SectionTitle, StatusBadge, MeshBackground, GlowEmpty, StatusDot } from "@/components/gx/Primitives";
 import { ChartSkeleton, GlowSkeleton } from "@/components/gx/Skeletons";
 import { MiniStatusStrip } from "@/components/gx/CalendarHeatmap";
 import { useToast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
-import { Download, Filter, FileText, Flame, Printer, Loader2, TrendingUp, AlertTriangle } from "lucide-react";
+import { Download, Filter, FileText, Flame, Printer, Loader2, TrendingUp, AlertTriangle, RefreshCw, CheckCircle2, Camera } from "lucide-react";
 import { format } from "date-fns";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from "recharts";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-
 /**
  * REPORTS & ANALYTICS — records, the attendance confidence heatmap
  * (per-classroom, per-student drill-down), and the branded "insane" PDF export.
  */
 
-type Tab = "records" | "heatmap" | "insights";
+type Tab = "records" | "heatmap" | "insights" | "escalations";
 
 const BASE = import.meta.env.BASE_URL ?? "/";
 
@@ -196,6 +195,96 @@ function QueryErrorBox({ title, message, onRetry }: { title: string; message: st
   );
 }
 
+/**
+ * Phase 8 Section 5.4 — bulk-scan quality per camera device.
+ * Aggregates brightness telemetry + commit/review/skip outcomes so patterns
+ * like "this gate camera consistently underperforms in morning glare" surface
+ * as actionable rows. Null values mean the device never sent brightness data
+ * (honest absence, never guessed).
+ */
+function ScanQualityPanel() {
+  const [days, setDays] = useState(14);
+  const { data, isLoading, isError, refetch } = useQuery<ScanQualityReport>({
+    queryKey: ["scan-quality", days],
+    queryFn: () => api.scanQuality(days),
+  });
+
+  return (
+    <div className="mt-6 border-t border-foreground/10 pt-5">
+      <div className="flex items-center justify-between mb-3">
+        <div>
+          <h3 className="text-sm font-semibold gx-gradient-text flex items-center gap-2">
+            <Camera size={13} className="text-cyan-400" /> Bulk-scan quality by camera
+          </h3>
+          <p className="text-[10px] text-foreground/30 mt-1">
+            Lighting + accuracy hardening telemetry. Consensus frames required &amp; overlap (IoU) limit are admin-tunable in Operations → Review settings.
+          </p>
+        </div>
+        <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="bg-muted border border-purple-500/15 rounded-lg px-2.5 py-1.5 text-xs text-foreground/70">
+          <option value={7}>Last 7 days</option>
+          <option value={14}>Last 14 days</option>
+          <option value={28}>Last 28 days</option>
+          <option value={90}>Last 90 days</option>
+        </select>
+      </div>
+      {isLoading ? (
+        <GlowSkeleton className="h-28" />
+      ) : isError ? (
+        <QueryErrorBox title="Failed to load scan quality" message="Try again" onRetry={() => void refetch()} />
+      ) : !data?.devices.length ? (
+        <GlowEmpty icon={<Camera size={22} />} title="No bulk-scan batches yet" hint="Phone/camera nodes feed this report as they scan." />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-left text-[9px] text-foreground/30 border-b border-foreground/10">
+                <th className="px-3 py-2">Device</th>
+                <th className="px-3 py-2 text-center">Batches</th>
+                <th className="px-3 py-2 text-center">Detected</th>
+                <th className="px-3 py-2 text-center">Committed</th>
+                <th className="px-3 py-2 text-center">To review</th>
+                <th className="px-3 py-2 text-center">Overlap contested</th>
+                <th className="px-3 py-2 text-center">Avg brightness</th>
+                <th className="px-3 py-2 text-center">Low-light share</th>
+                <th className="px-3 py-2 text-center">Commit rate</th>
+                <th className="px-3 py-2 text-center">Last batch</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.devices.map((d) => (
+                <tr key={d.deviceId} className="border-b border-foreground/10 hover:bg-purple-500/5">
+                  <td className="px-3 py-2 text-foreground/80 font-mono">{d.deviceId}</td>
+                  <td className="px-3 py-2 text-center font-mono text-foreground/50">{d.batches}</td>
+                  <td className="px-3 py-2 text-center font-mono text-foreground/50">{d.detected}</td>
+                  <td className="px-3 py-2 text-center font-mono text-emerald-400">{d.committed}</td>
+                  <td className="px-3 py-2 text-center font-mono text-amber-400">{d.reviewQueued}</td>
+                  <td className="px-3 py-2 text-center font-mono text-foreground/50">{d.overlapSuppressed}</td>
+                  <td className="px-3 py-2 text-center font-mono">
+                    {d.avgBrightness != null ? (
+                      <span className={d.avgBrightness < 60 ? "text-red-400" : d.avgBrightness < 110 ? "text-amber-400" : "text-emerald-400"}>
+                        {d.avgBrightness.toFixed(0)}/255
+                      </span>
+                    ) : <span className="text-foreground/20">no data</span>}
+                  </td>
+                  <td className="px-3 py-2 text-center font-mono">
+                    {d.lowLightShare != null ? `${Math.round(d.lowLightShare * 100)}%` : <span className="text-foreground/20">—</span>}
+                  </td>
+                  <td className="px-3 py-2 text-center font-mono">
+                    {d.commitRate != null ? `${(d.commitRate * 100).toFixed(0)}%` : <span className="text-foreground/20">—</span>}
+                  </td>
+                  <td className="px-3 py-2 text-center font-mono text-[10px] text-foreground/40">
+                    {d.lastBatchAt ? format(new Date(d.lastBatchAt), "MMM d HH:mm") : "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ReportsPage() {
   const { toast } = useToast();
   const [tab, setTab] = useState<Tab>("records");
@@ -203,6 +292,12 @@ export default function ReportsPage() {
   const [classroomId, setClassroomId] = useState<string>("all");
   const [status, setStatus] = useState<string>("all");
   const [heatmapDays, setHeatmapDays] = useState(42);
+  // ── Phase 8: escalation dashboard state ──
+  const [escTier, setEscTier] = useState<string>("all");
+  const [escSort, setEscSort] = useState<string>("tier_desc");
+  const [resolving, setResolving] = useState<EscalationCase | null>(null);
+  const [resolveNote, setResolveNote] = useState("");
+  const [sweepRunning, setSweepRunning] = useState(false);
 
   const { data: classrooms } = useQuery({
     queryKey: ["classrooms"],
@@ -227,6 +322,48 @@ export default function ReportsPage() {
     queryKey: ["report-summary", weekAgo, today],
     queryFn: () => api.reportSummary(weekAgo, today),
   });
+
+  // ── Phase 8: escalation dashboard ──
+  const { data: escSummary, refetch: refetchEscSummary } = useQuery<EscalationSummary>({
+    queryKey: ["escalation-summary"],
+    queryFn: () => api.escalationSummary(),
+  });
+  const { data: escalations, isLoading: escalationsLoading, isError: escalationsError, error: escalationsErr, refetch: refetchEscalations } = useQuery<EscalationCase[]>({
+    queryKey: ["escalations", escTier, escSort],
+    queryFn: () => api.escalations({ tier: escTier !== "all" ? Number(escTier) : undefined, status: "active", sort: escSort }),
+    enabled: tab === "escalations",
+  });
+
+  const resolveCase = async () => {
+    if (!resolving) return;
+    try {
+      await api.resolveEscalation(resolving.id, resolveNote);
+      toast({ title: "Marked resolved", description: `${resolving.studentName} — intervention logged with your name and time.` });
+      setResolving(null);
+      setResolveNote("");
+      void refetchEscalations();
+      void refetchEscSummary();
+    } catch (e: any) {
+      toast({ title: "Resolve failed", description: e.message, variant: "destructive" });
+    }
+  };
+
+  const runSweep = async () => {
+    setSweepRunning(true);
+    try {
+      const result = await api.runEscalationSweep(true);
+      toast({
+        title: "Escalation sweep complete",
+        description: `T${result.tier1Fired}/T${result.tier2Fired}/T${result.tier3Fired} fired, ${result.improvementSent} improvement, ${result.digestSent} digest, ${result.skippedPaused} paused`,
+      });
+      void refetchEscalations();
+      void refetchEscSummary();
+    } catch (e: any) {
+      toast({ title: "Sweep failed", description: e.message, variant: "destructive" });
+    } finally {
+      setSweepRunning(false);
+    }
+  };
 
   const presentCount = records?.filter((r) => r.status === "present").length || 0;
   const lateCount = records?.filter((r) => r.status === "late").length || 0;
@@ -296,10 +433,11 @@ export default function ReportsPage() {
         </div>
 
         {/* tabs */}
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-muted border border-foreground/10 w-fit">
+        <div className="flex items-center gap-1 p-1 rounded-xl bg-muted border border-foreground/10 w-fit flex-wrap">
           {([
             { id: "records", label: "Daily records", icon: FileText },
             { id: "heatmap", label: "Confidence heatmap", icon: Flame },
+            { id: "escalations", label: "Escalations", icon: AlertTriangle },
             { id: "insights", label: "Insights", icon: TrendingUp },
           ] as const).map((t) => (
             <button
@@ -315,6 +453,7 @@ export default function ReportsPage() {
         </div>
 
         {/* filters */}
+        {tab !== "escalations" && (
         <GlowCard variant="gradient" className="p-4">
           <div className="flex flex-col sm:flex-row gap-4 items-end sm:items-center">
             <div className="flex items-center gap-2 text-foreground/40">
@@ -364,6 +503,148 @@ export default function ReportsPage() {
             </div>
           </div>
         </GlowCard>
+        )}
+
+        {/* ── ESCALATIONS TAB (Phase 8) ── */}
+        {tab === "escalations" && (
+          <div className="space-y-4">
+            {/* summary cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+              {[
+                { label: "Tier 1 — Notice", value: escSummary?.tier1 ?? 0, cls: "text-foreground/80", tone: "st-badge-slate" },
+                { label: "Tier 2 — Concern", value: escSummary?.tier2 ?? 0, cls: "text-amber-400", tone: "st-badge-amber" },
+                { label: "Tier 3 — Urgent", value: escSummary?.tier3 ?? 0, cls: "text-red-400", tone: "st-badge-red" },
+                { label: "Parent replied", value: escSummary?.parentReplied ?? 0, cls: "text-emerald-400", tone: "st-badge-green" },
+                { label: "Resolved this week", value: escSummary?.resolvedThisWeek ?? 0, cls: "text-foreground/70", tone: "st-badge-slate" },
+                { label: "Paused", value: escSummary?.paused ?? 0, cls: "text-foreground/50", tone: "st-badge-slate" },
+              ].map((c) => (
+                <GlowCard key={c.label} variant="gradient" className="gx-stat p-3 text-center">
+                  <p className={`text-2xl font-bold counter-num ${c.cls}`}>{c.value}</p>
+                  <p className="text-[9px] text-foreground/30 font-medium mt-1 leading-tight">{c.label}</p>
+                </GlowCard>
+              ))}
+            </div>
+
+            <GlowCard variant="gradient">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 border-b border-foreground/10">
+                <div>
+                  <h3 className="text-sm font-semibold gx-gradient-text">Escalation dashboard — students currently in each tier</h3>
+                  <p className="text-[10px] text-foreground/30 mt-1">One-click "mark resolved" logs who resolved it and when — a trackable intervention workflow, not fire-and-forget SMS.</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <select value={escTier} onChange={(e) => setEscTier(e.target.value)} className="bg-muted border border-purple-500/15 rounded-lg px-2.5 py-1.5 text-xs text-foreground/70">
+                    <option value="all">All tiers</option>
+                    <option value="3">Tier 3 — Urgent</option>
+                    <option value="2">Tier 2 — Concern</option>
+                    <option value="1">Tier 1 — Notice</option>
+                  </select>
+                  <select value={escSort} onChange={(e) => setEscSort(e.target.value)} className="bg-muted border border-purple-500/15 rounded-lg px-2.5 py-1.5 text-xs text-foreground/70">
+                    <option value="tier_desc">Highest tier first</option>
+                    <option value="tier_asc">Lowest tier first</option>
+                    <option value="recent">Recently triggered</option>
+                    <option value="oldest">Longest open</option>
+                    <option value="name">Name A–Z</option>
+                  </select>
+                  <button onClick={runSweep} disabled={sweepRunning} className="st-badge st-badge-amber px-3 py-1.5">
+                    {sweepRunning ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />} Run sweep now
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-x-auto max-h-[480px] overflow-y-auto">
+                {escalationsLoading ? (
+                  <div className="p-4 space-y-2">{Array(6).fill(0).map((_, i) => <GlowSkeleton key={i} className="h-9 !rounded-md" />)}</div>
+                ) : escalationsError ? (
+                  <div className="p-4">
+                    <QueryErrorBox title="Failed to load escalations" message={escalationsErr instanceof Error ? escalationsErr.message : "Unknown error"} onRetry={() => void refetchEscalations()} />
+                  </div>
+                ) : !escalations?.length ? (
+                  <GlowEmpty icon={<AlertTriangle size={24} />} title="No active escalation cases" hint="Students cross thresholds as the daily engine evaluates rolling absence/late counts. Run the sweep to evaluate now." />
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead className="sticky top-0 bg-card/95 backdrop-blur">
+                      <tr className="gx-table-head text-left text-[10px] text-foreground/35">
+                        <th className="px-4 py-3">Tier</th>
+                        <th className="px-4 py-3">Student</th>
+                        <th className="px-4 py-3">Class / stream</th>
+                        <th className="px-4 py-3">Counts at trigger</th>
+                        <th className="px-4 py-3">Open</th>
+                        <th className="px-4 py-3">SMS</th>
+                        <th className="px-4 py-3">Parent</th>
+                        <th className="px-4 py-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {escalations.map((c) => (
+                        <tr key={c.id} className="border-t border-foreground/10 hover:bg-purple-500/5">
+                          <td className="px-4 py-2.5">
+                            <span className={`st-badge ${c.tier === 3 ? "st-badge-red" : c.tier === 2 ? "st-badge-amber" : "st-badge-slate"}`}>
+                              T{c.tier} {c.tier === 3 ? "urgent" : c.tier === 2 ? "concern" : "notice"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <p className="text-foreground/80">{c.studentName}</p>
+                            <p className="text-[10px] font-mono text-foreground/30">{c.studentRef}</p>
+                          </td>
+                          <td className="px-4 py-2.5 text-foreground/40 text-xs">
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {c.classroomName ?? "—"}
+                              {c.stream && <span className="st-badge st-badge-cyan">{c.stream === "natural" ? "Natural" : "Social"}</span>}
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-xs text-foreground/50">
+                            {c.countsAtTrigger?.absenceCount ?? 0} abs / {c.countsAtTrigger?.lateCount ?? 0} late
+                            {c.countsAtTrigger?.attendanceRate != null && <span className="text-foreground/30"> · {c.countsAtTrigger.attendanceRate}%</span>}
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-xs text-foreground/50">{c.daysOpen}d</td>
+                          <td className="px-4 py-2.5">{c.smsStatus ? <StatusBadge value={c.smsStatus} /> : <span className="text-foreground/20">—</span>}</td>
+                          <td className="px-4 py-2.5">
+                            {c.escalationPaused ? (
+                              <span className="st-badge st-badge-amber" title={c.escalationPauseReason ?? ""}>paused</span>
+                            ) : c.parentReply ? (
+                              <span className="st-badge st-badge-green" title={c.parentReply}>replied</span>
+                            ) : (
+                              <span className="text-foreground/25 text-xs">no response</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <button
+                              className="st-badge st-badge-green px-3 py-1.5"
+                              onClick={() => { setResolving(c); setResolveNote(""); }}
+                            >
+                              <CheckCircle2 size={11} /> Mark resolved
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </GlowCard>
+
+            {resolving && (
+              <div className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setResolving(null)}>
+                <div className="bg-card border border-foreground/15 rounded-2xl p-5 w-full max-w-sm space-y-3" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Resolve escalation">
+                  <h4 className="text-sm font-semibold text-foreground/85">Resolve — {resolving.studentName}</h4>
+                  <p className="text-[11px] text-foreground/40">Logs your name and the timestamp against this escalation: the parent followed up, the case is closed.</p>
+                  <textarea
+                    value={resolveNote}
+                    onChange={(e) => setResolveNote(e.target.value)}
+                    rows={3}
+                    placeholder="Optional note — e.g. parent called, meeting scheduled Friday"
+                    className="w-full bg-muted border border-purple-500/15 rounded-lg p-2.5 text-xs text-foreground/80 focus:outline-none focus:border-purple-500/45"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button className="st-badge st-badge-slate px-3 py-1.5" onClick={() => setResolving(null)}>Cancel</button>
+                    <button className="st-badge st-badge-green px-3 py-1.5" onClick={resolveCase}>
+                      <CheckCircle2 size={11} /> Confirm resolved
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ── RECORDS TAB ── */}
         {tab === "records" && (
@@ -481,6 +762,9 @@ export default function ReportsPage() {
                 </table>
               </div>
             )}
+
+            {/* ── Phase 8 Section 5.4: bulk-scan quality per camera ── */}
+            <ScanQualityPanel />
           </GlowCard>
         )}
 

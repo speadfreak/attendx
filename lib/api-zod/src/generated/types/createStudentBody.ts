@@ -5,6 +5,7 @@
  * AttendX intelligent attendance and Pi operations API
  * OpenAPI spec version: 0.1.0
  */
+import type { CreateStudentBodyStream } from "./createStudentBodyStream";
 
 export interface CreateStudentBody {
   name: string;
@@ -14,4 +15,9 @@ export interface CreateStudentBody {
   parentPhone: string;
   /** @nullable */
   photoUrl?: string | null;
+  /**
+   * Only legal for grades 11/12; a stream on a grade 9/10 row is rejected
+   * @nullable
+   */
+  stream?: CreateStudentBodyStream;
 }

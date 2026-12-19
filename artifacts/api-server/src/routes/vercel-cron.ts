@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { processOneServerJob } from "../lib/jobs";
 import { runAbsentSweep } from "../lib/absent-sweep";
+import { runEscalationSweep } from "../lib/escalation-engine";
 import { purgeExpiredRejectedReviews } from "../lib/retention";
 import { runGateValidation } from "../lib/gate-integrity";
 import { reconcilePendingSms, type ReconcileSummary } from "../lib/sms-reconcile";
@@ -48,6 +49,16 @@ router.get("/internal/cron", async (req: Request, res: Response): Promise<void> 
     logger.warn({ err }, "automatic absent sweep failed during cron run");
   }
 
+  // Phase 8: chronic attendance escalation — runs AFTER the absent sweep so
+  // the freshly marked absences count toward the rolling window. Self-guards
+  // on once-per-day + cooldown + paused students.
+  let escalationSweep: Awaited<ReturnType<typeof runEscalationSweep>> | null = null;
+  try {
+    escalationSweep = await runEscalationSweep({ respectOncePerDay: true });
+  } catch (err) {
+    logger.warn({ err }, "automatic escalation sweep failed during cron run");
+  }
+
   const purgedReviews = await purgeExpiredRejectedReviews();
 
   // Phase 4: recovery pass for gate-integrity windows that may have been
@@ -64,7 +75,7 @@ router.get("/internal/cron", async (req: Request, res: Response): Promise<void> 
     logger.warn({ err }, "sms reconciliation failed during cron run");
   }
 
-  res.json({ ok: true, processedJobs, purgedReviews, gateValidation, smsReconcile, absentSweep });
+  res.json({ ok: true, processedJobs, purgedReviews, gateValidation, smsReconcile, absentSweep, escalationSweep });
 });
 
 export default router;

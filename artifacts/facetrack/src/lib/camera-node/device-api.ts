@@ -237,10 +237,22 @@ export interface BulkMatchResponse {
   reviewQueued: number;
   skipped: number;
   threshold: number;
+  /** Phase 8 — hardening metadata (optional on older servers) */
+  consensusMinFrames?: number;
+  overlapSuppressed?: number;
+  detectedCount?: number;
+  committedCount?: number;
+  brightness?: { avg: number; min: number; max: number; lowLightFrames: number } | null;
 }
 
 export interface BulkMatchFrame {
   descriptors: number[][];
+  /** Phase 8 — detector face rects [x, y, w, h] aligned with descriptors
+   *  (null when a face has no usable box). Enables server-side spatial
+   *  overlap dedup so crowded frames route uncertainty to review. */
+  boxes?: (number[] | null)[] | null;
+  /** Phase 8 — average frame brightness 0-255 (lighting telemetry). */
+  brightness?: number;
 }
 
 export function bulkMatch(

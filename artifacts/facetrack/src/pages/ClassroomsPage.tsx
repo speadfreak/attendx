@@ -14,6 +14,7 @@ import { School, Plus, Pencil, Trash2, Grid3X3, Users, Save, GripVertical, MapPi
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 /**
  * Classrooms + seating map. The drag-and-drop grid lets admins assign seats;
@@ -26,6 +27,9 @@ interface Classroom {
   name: string;
   description: string | null;
   teacherName: string | null;
+  grade?: number | null;
+  section?: string | null;
+  stream?: string | null;
   studentCount: number;
   createdAt: string;
 }
@@ -289,17 +293,26 @@ export default function ClassroomsPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [teacherName, setTeacherName] = useState("");
+  // Phase 8: structured grade/section/stream
+  const [grade, setGrade] = useState<string>("");
+  const [section, setSection] = useState<string>("");
+  const [stream, setStream] = useState<string>("");
 
   const { data: classrooms, isLoading } = useListClassrooms();
   const createClassroom = useCreateClassroom();
   const updateClassroom = useUpdateClassroom();
   const deleteClassroom = useDeleteClassroom();
 
+  const isStreamGrade = grade !== "" && Number(grade) >= 11;
+
   const openEdit = (c: Classroom) => {
     setEditing(c);
     setName(c.name);
     setDescription(c.description ?? "");
     setTeacherName(c.teacherName ?? "");
+    setGrade(c.grade != null ? String(c.grade) : "");
+    setSection(c.section ?? "");
+    setStream(c.stream ?? "");
     setShowAdd(true);
   };
 
@@ -308,12 +321,22 @@ export default function ClassroomsPage() {
     setName("");
     setDescription("");
     setTeacherName("");
+    setGrade("");
+    setSection("");
+    setStream("");
     setShowAdd(true);
   };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = { name, description: description || undefined, teacherName: teacherName || undefined };
+    const payload = {
+      name,
+      description: description || undefined,
+      teacherName: teacherName || undefined,
+      grade: grade !== "" ? Number(grade) : null,
+      section: section !== "" ? section : null,
+      stream: isStreamGrade && stream !== "" ? stream : null,
+    } as unknown as Parameters<typeof createClassroom.mutate>[0]["data"];
     if (editing) {
       updateClassroom.mutate(
         { id: editing.id, data: payload },
@@ -401,7 +424,11 @@ export default function ClassroomsPage() {
                 {c.description && <p className="text-xs text-foreground/40 mt-3">{c.description}</p>}
                 <div className="flex items-center gap-2 mt-4">
                   <StatusBadge value="operational" label={`${c.studentCount} students`} tone="green" />
-                  <StatusBadge value="valid" label="zone monitored" tone="purple" />
+                  {c.grade != null && (
+                    <StatusBadge value="structured" label={`Grade ${c.grade}${c.section ?? ""}`} tone="purple" />
+                  )}
+                  {c.stream && <StatusBadge value={c.stream} label={c.stream === "natural" ? "Natural" : "Social"} tone="cyan" />}
+                  {!c.grade && <StatusBadge value="valid" label="zone monitored" tone="purple" />}
                 </div>
               </GlowCard>
             ))}
@@ -428,6 +455,44 @@ export default function ClassroomsPage() {
                   <Label>Description (optional)</Label>
                   <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Main building, second floor" className="bg-muted border-purple-500/15 text-foreground/85" />
                 </div>
+                {/* Phase 8: grade / section / stream */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label>Grade (optional)</Label>
+                    <Select value={grade} onValueChange={(v) => { setGrade(v === "none" ? "" : v); if (v === "none" || Number(v) < 11) setStream(""); }}>
+                      <SelectTrigger className="bg-muted border-purple-500/15 text-foreground/85"><SelectValue placeholder="Unstructured" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Unstructured room</SelectItem>
+                        {[9, 10, 11, 12].map((g) => <SelectItem key={g} value={String(g)}>Grade {g}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Section (optional)</Label>
+                    <Select value={section} onValueChange={(v) => setSection(v === "none" ? "" : v)}>
+                      <SelectTrigger className="bg-muted border-purple-500/15 text-foreground/85"><SelectValue placeholder="—" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">—</SelectItem>
+                        {["A", "B", "C", "D", "E", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q"].map((s) => (
+                          <SelectItem key={s} value={s}>{s}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                {isStreamGrade && (
+                  <div className="space-y-2">
+                    <Label>Stream <span className="text-red-400">*</span> <span className="text-[10px] text-foreground/35 font-normal">(grades 11–12 only)</span></Label>
+                    <Select value={stream} onValueChange={setStream}>
+                      <SelectTrigger className="bg-muted border-purple-500/15 text-foreground/85"><SelectValue placeholder="Natural or Social" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="natural">Natural</SelectItem>
+                        <SelectItem value="social">Social</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-foreground/35">Natural and social classes are separate student populations — each stream gets its own sections (e.g. "11-Natural-A").</p>
+                  </div>
+                )}
                 <div className="flex justify-end gap-2">
                   <button type="button" className="st-badge st-badge-slate px-3 py-1.5" onClick={() => setShowAdd(false)}>Cancel</button>
                   <button

@@ -19,14 +19,46 @@ import { writeAudit } from "../lib/audit";
 
 const router = Router();
 const descriptorSchema = z.array(z.number().finite()).length(128);
+
+// Phase 8 Section 5: each frame may carry the detector's face boxes
+// ([x, y, w, h] per descriptor, null when unavailable) plus the frame's
+// average brightness (0-255). Both are optional — older device builds
+// that send bare descriptor arrays keep working unchanged.
 const bulkMatchSchema = z.object({
   batchId: z.uuid(),
   classroomId: z.number().int().positive().nullable().optional(),
   frames: z.array(z.object({
     descriptors: z.array(descriptorSchema).max(20),
+    boxes: z.array(
+      z.tuple([z.number().finite(), z.number().finite(), z.number().finite(), z.number().finite()]).or(z.null()),
+    ).optional(),
+    brightness: z.number().finite().min(0).max(255).optional(),
   })).min(1).max(120),
 });
 const REVIEW_CONFIDENCE_FLOOR = 0.35;
+
+/**
+ * Phase 8 Section 5.3 — spatial deduplication.
+ * Two faces whose boxes overlap heavily are almost always the same person
+ * seen through a crowd gap / partial occlusion, or two faces so close the
+ * detector crops bleed into each other. Picking one would silently assign
+ * attendance to the wrong student — so BOTH descriptors in an overlapping
+ * pair are contested: they may still reach the Review Queue, never auto-commit.
+ */
+function iou(
+  a: [number, number, number, number],
+  b: [number, number, number, number],
+): number {
+  const ax2 = a[0] + a[2];
+  const ay2 = a[1] + a[3];
+  const bx2 = b[0] + b[2];
+  const by2 = b[1] + b[3];
+  const ix = Math.max(0, Math.min(ax2, bx2) - Math.max(a[0], b[0]));
+  const iy = Math.max(0, Math.min(ay2, by2) - Math.max(a[1], b[1]));
+  const inter = ix * iy;
+  const union = a[2] * a[3] + b[2] * b[3] - inter;
+  return union > 0 ? inter / union : 0;
+}
 
 router.post("/attendance/bulk-match", requirePiToken, async (req, res): Promise<void> => {
   const parsed = bulkMatchSchema.safeParse(req.body);
@@ -65,6 +97,20 @@ router.post("/attendance/bulk-match", requirePiToken, async (req, res): Promise<
     res.json(priorBatch.result);
     return;
   }
+
+  // ── Phase 8 Section 5.4: lighting/angle resilience metadata ──
+  const brightnessValues = parsed.data.frames
+    .map((f) => f.brightness)
+    .filter((b): b is number => typeof b === "number" && Number.isFinite(b));
+  const brightnessStats = brightnessValues.length
+    ? {
+        avg: Number((brightnessValues.reduce((s, v) => s + v, 0) / brightnessValues.length).toFixed(1)),
+        min: Math.min(...brightnessValues),
+        max: Math.max(...brightnessValues),
+        lowLightFrames: brightnessValues.filter((v) => v < 60).length,
+      }
+    : null;
+
   const batchJob = await enqueueJob({
     type: "gate_camera_batch",
     worker: "gate-camera",
@@ -73,27 +119,67 @@ router.post("/attendance/bulk-match", requirePiToken, async (req, res): Promise<
       batchId: parsed.data.batchId,
       frameCount: parsed.data.frames.length,
       descriptorCount: parsed.data.frames.reduce((sum, frame) => sum + frame.descriptors.length, 0),
+      brightness: brightnessStats,
+      consensusMinFrames: settings.bulkMinConsecutiveFrames,
+      overlapIouLimit: settings.bulkOverlapIouLimit,
     },
   });
 
+  const CONSENSUS_MIN = Math.max(1, settings.bulkMinConsecutiveFrames);
+  const IOU_LIMIT = settings.bulkOverlapIouLimit;
   const streaks = new Map<number, { lastFrame: number; count: number; confidence: number }>();
   const lowCandidates = new Map<number, { descriptor: number[]; confidence: number; classroomId: number | null }>();
   let skipped = 0;
+  let detectedTotal = 0;
+  let overlapSuppressed = 0;
 
   parsed.data.frames.forEach((frame, frameIndex) => {
     const highMatchesInFrame = new Map<number, number>();
-    for (const descriptor of frame.descriptors) {
+    const boxes = frame.boxes;
+
+    // Spatial dedup: which descriptor indices are contested this frame?
+    const contestedIdx = new Set<number>();
+    if (boxes && boxes.length === frame.descriptors.length) {
+      for (let i = 0; i < boxes.length; i++) {
+        if (!boxes[i]) continue;
+        for (let j = i + 1; j < boxes.length; j++) {
+          if (!boxes[j]) continue;
+          if (iou(boxes[i] as [number, number, number, number], boxes[j] as [number, number, number, number]) > IOU_LIMIT) {
+            contestedIdx.add(i);
+            contestedIdx.add(j);
+          }
+        }
+      }
+      overlapSuppressed += contestedIdx.size;
+    }
+
+    frame.descriptors.forEach((descriptor, descriptorIdx) => {
+      detectedTotal++;
+      const contested = contestedIdx.has(descriptorIdx);
       const candidate = findClosestFaceMatch(descriptor, encodings);
       if (!candidate) {
         skipped++;
-        continue;
+        return;
       }
       const student = studentById.get(candidate.studentId);
       if (!student) {
         skipped++;
-        continue;
+        return;
       }
       if (candidate.confidence >= settings.confidenceThreshold) {
+        if (contested) {
+          // High confidence BUT overlapping another face → uncertainty is
+          // routed to review, never guessed (Section 5.3).
+          const prior = lowCandidates.get(candidate.studentId);
+          if (!prior || candidate.confidence > prior.confidence) {
+            lowCandidates.set(candidate.studentId, {
+              descriptor,
+              confidence: candidate.confidence,
+              classroomId: parsed.data.classroomId ?? student.classroomId,
+            });
+          }
+          return;
+        }
         highMatchesInFrame.set(candidate.studentId, Math.max(highMatchesInFrame.get(candidate.studentId) ?? 0, candidate.confidence));
       } else if (candidate.confidence >= REVIEW_CONFIDENCE_FLOOR) {
         const prior = lowCandidates.get(candidate.studentId);
@@ -107,7 +193,7 @@ router.post("/attendance/bulk-match", requirePiToken, async (req, res): Promise<
       } else {
         skipped++;
       }
-    }
+    });
 
     for (const [studentId, confidence] of highMatchesInFrame) {
       const previous = streaks.get(studentId);
@@ -120,8 +206,11 @@ router.post("/attendance/bulk-match", requirePiToken, async (req, res): Promise<
     }
   });
 
+  // Multi-frame consensus: the SAME student must match above threshold in
+  // CONSENSUS_MIN consecutive frames (default 2, admin-tunable in Operations)
+  // before attendance auto-commits. Single-frame matches never commit.
   const confirmed = Array.from(streaks.entries())
-    .filter(([, value]) => value.count >= 2)
+    .filter(([, value]) => value.count >= CONSENSUS_MIN)
     .map(([studentId, value]) => ({ studentId, confidence: value.confidence }));
   const now = new Date();
   const { startUtc: startOfDay } = localDayBounds(now, rules.timezone);
@@ -188,6 +277,7 @@ router.post("/attendance/bulk-match", requirePiToken, async (req, res): Promise<
       payload: {
         studentId: student.id,
         confidence: candidate.confidence,
+        consensusFrames: CONSENSUS_MIN,
         deviceId: requestor.piDeviceId ?? null,
         source: "gate-camera",
       },
@@ -218,6 +308,13 @@ router.post("/attendance/bulk-match", requirePiToken, async (req, res): Promise<
     reviewQueued,
     skipped,
     threshold: settings.confidenceThreshold,
+    // Phase 8 Section 5 hardening metadata (drives the live operator tally
+    // and the Scan Quality report):
+    consensusMinFrames: CONSENSUS_MIN,
+    overlapSuppressed,
+    detectedCount: detectedTotal,
+    committedCount: committed,
+    brightness: brightnessStats,
   };
   await db.update(jobsTable).set({
     status: "done",

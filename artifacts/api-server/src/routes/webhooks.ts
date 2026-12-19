@@ -1,10 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
-import { db, smsLogsTable } from "@workspace/db";
+import { db, smsLogsTable, studentsTable, attendanceEscalationsTable } from "@workspace/db";
 import { and, desc, eq, inArray, like } from "drizzle-orm";
-import { mapAfroStatus, mapTwilioStatus, mapTextbeeStatus, normalizePhone, AFROMESSAGE_CALLBACK_SECRET, getTextbeeSigningSecret, textbeeEnabledAsync } from "../lib/sms";
+import { mapAfroStatus, mapTwilioStatus, mapTextbeeStatus, normalizePhone, AFROMESSAGE_CALLBACK_SECRET, getTextbeeSigningSecret, textbeeEnabledAsync, getSmsSenderConfig } from "../lib/sms";
 import { logger } from "../lib/logger";
 import { publishEvent } from "../lib/events";
+import { writeAudit } from "../lib/audit";
 
 /**
  * Twilio status callback webhook (Phase 6 delivery honesty engine).
@@ -299,7 +300,7 @@ const TEXTBEE_EVENTS: Record<string, string | null> = {
   MESSAGE_FAILED: "failed",
   UNKNOWN_STATE: null, // status field carries the truth (or nothing)
   SMS_STATUS_UPDATED: null,
-  MESSAGE_RECEIVED: null, // inbound — not a delivery verdict
+  MESSAGE_RECEIVED: "received", // Phase 8: inbound parent reply
 };
 
 router.post("/webhooks/textbee", (req: Request, res: Response): void => {
@@ -319,6 +320,22 @@ router.post("/webhooks/textbee", (req: Request, res: Response): void => {
 
     const body = (req.body ?? {}) as Record<string, unknown>;
     const eventRaw = typeof body.webhookEvent === "string" ? body.webhookEvent : typeof body.event === "string" ? body.event : null;
+
+    // ── Phase 8: INBOUND parent reply (MESSAGE_RECEIVED) ──────────────
+    // TextBee delivers received SMS on the same webhook. The payload shape
+    // varies (message may be the text string OR an object carrying sender),
+    // so probe tolerantly. The reply is logged against the student's latest
+    // ACTIVE escalation — "parent responded" beats send-and-hope.
+    if (eventRaw === "MESSAGE_RECEIVED") {
+      res.status(200).json({ ok: true });
+      try {
+        await handleTextbeeInboundReply(body);
+      } catch (err) {
+        logger.error({ err }, "textbee webhook: inbound reply handling failed");
+      }
+      return;
+    }
+
     const smsId = typeof body.smsId === "string" ? body.smsId : null;
     const smsBatchId = typeof body.smsBatchId === "string" ? body.smsBatchId : null;
     const recipient = typeof body.recipient === "string" ? body.recipient : null;
@@ -426,5 +443,91 @@ router.post("/webhooks/textbee", (req: Request, res: Response): void => {
   // Respond immediately — textbee retries non-2xx up to 10 times.
   res.status(200).json({ ok: true });
 });
+
+const TEXTBEE_INBOUND_SENDER_KEYS = ["sender", "from", "originator", "phone", "phoneNumber", "msisdn"] as const;
+const TEXTBEE_INBOUND_TEXT_KEYS = ["message", "text", "body", "sms", "content"] as const;
+
+/**
+ * Phase 8 Section 2.3 — parent reply tracking.
+ * Matches the inbound sender to a student's parent phone, then stamps the
+ * reply text on that student's latest ACTIVE escalation row so the
+ * Escalation Dashboard can show "parent responded" vs "no response".
+ */
+async function handleTextbeeInboundReply(body: Record<string, unknown>): Promise<void> {
+  // message may be the raw text OR an object with sender+text inside.
+  const messageField = body.message;
+  const nested = messageField && typeof messageField === "object" && !Array.isArray(messageField)
+    ? (messageField as Record<string, unknown>)
+    : null;
+
+  const senderRaw = TEXTBEE_INBOUND_SENDER_KEYS.map((k) => {
+    const direct = body[k];
+    if (typeof direct === "string" && direct) return direct;
+    const inner = nested?.[k];
+    return typeof inner === "string" ? inner : undefined;
+  }).find((v): v is string => Boolean(v));
+
+  const textRaw = TEXTBEE_INBOUND_TEXT_KEYS.map((k) => {
+    if (k === "message" && typeof messageField === "string") return messageField;
+    const direct = body[k];
+    if (typeof direct === "string" && direct && k !== "message") return direct;
+    const inner = nested?.[k];
+    return typeof inner === "string" ? inner : undefined;
+  }).find((v): v is string => Boolean(v));
+
+  if (!senderRaw || !textRaw) {
+    logger.info({ keys: Object.keys(body) }, "textbee inbound reply: missing sender or text (acknowledged)");
+    return;
+  }
+
+  const { defaultCountry } = await getSmsSenderConfig();
+  const sender = normalizePhone(senderRaw, defaultCountry);
+  if (!sender) {
+    logger.info({ senderRaw }, "textbee inbound reply: sender phone not normalizable");
+    return;
+  }
+
+  // Find the student whose parent phone normalizes to the same E.164.
+  const candidates = await db
+    .select({ id: studentsTable.id, name: studentsTable.name, parentPhone: studentsTable.parentPhone })
+    .from(studentsTable)
+    .limit(5000);
+  const student = candidates.find((s) => normalizePhone(s.parentPhone, defaultCountry) === sender);
+  if (!student) {
+    logger.info({ sender }, "textbee inbound reply: no student matches sender phone");
+    return;
+  }
+
+  const [latest] = await db
+    .select({ id: attendanceEscalationsTable.id, tier: attendanceEscalationsTable.tier })
+    .from(attendanceEscalationsTable)
+    .where(and(eq(attendanceEscalationsTable.studentId, student.id), eq(attendanceEscalationsTable.status, "active")))
+    .orderBy(desc(attendanceEscalationsTable.triggerDate))
+    .limit(1);
+
+  if (!latest) {
+    logger.info({ studentId: student.id }, "textbee inbound reply: no active escalation to attach to");
+    return;
+  }
+
+  await db
+    .update(attendanceEscalationsTable)
+    .set({ parentReply: textRaw.slice(0, 500), parentRepliedAt: new Date() })
+    .where(eq(attendanceEscalationsTable.id, latest.id));
+
+  publishEvent("escalation.parent_replied", {
+    escalationId: latest.id,
+    studentId: student.id,
+    studentName: student.name,
+    tier: latest.tier,
+  });
+  await writeAudit({
+    action: "escalation.parent_reply",
+    targetType: "escalation",
+    targetId: latest.id,
+    payload: { studentId: student.id, tier: latest.tier, reply: textRaw.slice(0, 160) },
+  });
+  logger.info({ escalationId: latest.id, studentId: student.id }, "Parent reply logged against escalation");
+}
 
 export default router;

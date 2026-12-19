@@ -160,6 +160,17 @@ export default function OperationsPage() {
   const [threshold, setThreshold] = useState("");
   const [retention, setRetention] = useState("");
   const [entranceTime, setEntranceTime] = useState("");
+  // ── Phase 8: escalation + bulk scan settings ──
+  const [lateWarningThreshold, setLateWarningThreshold] = useState("");
+  const [absenceWarningThreshold, setAbsenceWarningThreshold] = useState("");
+  const [absenceUrgentThreshold, setAbsenceUrgentThreshold] = useState("");
+  const [rollingWindowDays, setRollingWindowDays] = useState("");
+  const [escalationCooldownDays, setEscalationCooldownDays] = useState("");
+  const [improvementStreakDays, setImprovementStreakDays] = useState("");
+  const [weeklyDigestEnabled, setWeeklyDigestEnabled] = useState(false);
+  const [weeklyDigestDay, setWeeklyDigestDay] = useState("5");
+  const [bulkMinConsecutiveFrames, setBulkMinConsecutiveFrames] = useState("");
+  const [bulkOverlapIouLimit, setBulkOverlapIouLimit] = useState("");
   const [lateCutoffTime, setLateCutoffTime] = useState("");
   const [absenceCutoffTime, setAbsenceCutoffTime] = useState("");
   const [attendanceTimezone, setAttendanceTimezone] = useState("");
@@ -192,6 +203,17 @@ export default function OperationsPage() {
     setGateWindow(String(settingsQuery.data.gateWindowSeconds));
     setGateActiveFrom(settingsQuery.data.gateActiveFrom);
     setGateActiveTo(settingsQuery.data.gateActiveTo);
+    // Phase 8
+    setLateWarningThreshold(String(settingsQuery.data.lateWarningThreshold));
+    setAbsenceWarningThreshold(String(settingsQuery.data.absenceWarningThreshold));
+    setAbsenceUrgentThreshold(String(settingsQuery.data.absenceUrgentThreshold));
+    setRollingWindowDays(String(settingsQuery.data.rollingWindowDays));
+    setEscalationCooldownDays(String(settingsQuery.data.escalationCooldownDays));
+    setImprovementStreakDays(String(settingsQuery.data.improvementStreakDays));
+    setWeeklyDigestEnabled(settingsQuery.data.weeklyDigestEnabled);
+    setWeeklyDigestDay(String(settingsQuery.data.weeklyDigestDay));
+    setBulkMinConsecutiveFrames(String(settingsQuery.data.bulkMinConsecutiveFrames));
+    setBulkOverlapIouLimit(String(settingsQuery.data.bulkOverlapIouLimit));
   }, [settingsQuery.data]);
 
   const device = piQuery.data?.device;
@@ -326,6 +348,28 @@ export default function OperationsPage() {
       setFeedback("Attendance time rules and gate integrity values are incomplete (threshold 1–100%, window 15–300 seconds, valid IANA timezone).");
       return;
     }
+    // Phase 8: escalation + scan settings
+    const lateWt = Number(lateWarningThreshold);
+    const absenceWt = Number(absenceWarningThreshold);
+    const absenceUt = Number(absenceUrgentThreshold);
+    const rolling = Number(rollingWindowDays);
+    const cooldown = Number(escalationCooldownDays);
+    const streak = Number(improvementStreakDays);
+    const digestDay = Number(weeklyDigestDay);
+    const consensus = Number(bulkMinConsecutiveFrames);
+    const iouLimit = Number(bulkOverlapIouLimit);
+    if (![lateWt, absenceWt, absenceUt, rolling, cooldown, streak, digestDay, consensus].every((n) => Number.isInteger(n)) ||
+        lateWt < 1 || lateWt > 60 || absenceWt < 1 || absenceWt > 60 || absenceUt < 2 || absenceUt > 90 ||
+        rolling < 7 || rolling > 120 || cooldown < 1 || cooldown > 60 || streak < 2 || streak > 30 ||
+        digestDay < 0 || digestDay > 6 || consensus < 1 || consensus > 5 ||
+        !Number.isFinite(iouLimit) || iouLimit < 0.3 || iouLimit > 0.95) {
+      setFeedback("Escalation/scan settings out of range: late & absence warning 1–60, urgent 2–90 (must exceed warning), window 7–120, cooldown 1–60, streak 2–30, digest day 0–6, consensus frames 1–5, IoU 0.30–0.95.");
+      return;
+    }
+    if (absenceUt <= absenceWt) {
+      setFeedback("The urgent absence threshold must be higher than the warning absence threshold.");
+      return;
+    }
     setFeedback("");
     settingsMutation.mutate({
       confidenceThreshold,
@@ -338,6 +382,16 @@ export default function OperationsPage() {
       gateWindowSeconds,
       gateActiveFrom,
       gateActiveTo,
+      lateWarningThreshold: lateWt,
+      absenceWarningThreshold: absenceWt,
+      absenceUrgentThreshold: absenceUt,
+      rollingWindowDays: rolling,
+      escalationCooldownDays: cooldown,
+      improvementStreakDays: streak,
+      weeklyDigestEnabled,
+      weeklyDigestDay: digestDay,
+      bulkMinConsecutiveFrames: consensus,
+      bulkOverlapIouLimit: iouLimit,
     }, {
       onSuccess: () => {
         setFeedback("Review, attendance time, and gate settings saved.");
@@ -858,6 +912,68 @@ export default function OperationsPage() {
                     </div>
                   </div>
                   <p className="mt-2 text-[11px] leading-relaxed text-violet-200/40">Discrepancy threshold: 1–100%. Window seconds: 15–300. Outside the active hours the gate is not expected to report and no alerts are raised.</p>
+                </div>
+                <div className="border-t border-violet-200/[0.08] pt-4">
+                  <p className="text-xs font-semibold text-violet-200/75">Chronic attendance escalation</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-violet-200/40">Rolling-window counts (not lifetime totals) drive a three-tier parent conversation: Notice → Concern → Urgent. The same tier never re-fires inside the cooldown, and paused students (per-student override on their profile) are never messaged.</p>
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="late-warning-threshold" className="mb-1.5 block text-[11px] text-violet-200/55">Late warning threshold (tier 1)</label>
+                      <input id="late-warning-threshold" data-testid="input-late-warning-threshold" type="number" min={1} max={60} step={1} value={lateWarningThreshold} onChange={(event) => setLateWarningThreshold(event.target.value)} className={`${inputClass} font-mono`} />
+                    </div>
+                    <div>
+                      <label htmlFor="absence-warning-threshold" className="mb-1.5 block text-[11px] text-violet-200/55">Absence warning threshold (tier 1)</label>
+                      <input id="absence-warning-threshold" data-testid="input-absence-warning-threshold" type="number" min={1} max={60} step={1} value={absenceWarningThreshold} onChange={(event) => setAbsenceWarningThreshold(event.target.value)} className={`${inputClass} font-mono`} />
+                    </div>
+                    <div>
+                      <label htmlFor="absence-urgent-threshold" className="mb-1.5 block text-[11px] text-violet-200/55">Absence urgent threshold (tier 3)</label>
+                      <input id="absence-urgent-threshold" data-testid="input-absence-urgent-threshold" type="number" min={2} max={90} step={1} value={absenceUrgentThreshold} onChange={(event) => setAbsenceUrgentThreshold(event.target.value)} className={`${inputClass} font-mono`} />
+                    </div>
+                    <div>
+                      <label htmlFor="rolling-window-days" className="mb-1.5 block text-[11px] text-violet-200/55">Rolling window (days)</label>
+                      <input id="rolling-window-days" data-testid="input-rolling-window-days" type="number" min={7} max={120} step={1} value={rollingWindowDays} onChange={(event) => setRollingWindowDays(event.target.value)} className={`${inputClass} font-mono`} />
+                    </div>
+                    <div>
+                      <label htmlFor="escalation-cooldown-days" className="mb-1.5 block text-[11px] text-violet-200/55">Cooldown between same-tier messages (days)</label>
+                      <input id="escalation-cooldown-days" data-testid="input-escalation-cooldown-days" type="number" min={1} max={60} step={1} value={escalationCooldownDays} onChange={(event) => setEscalationCooldownDays(event.target.value)} className={`${inputClass} font-mono`} />
+                    </div>
+                    <div>
+                      <label htmlFor="improvement-streak-days" className="mb-1.5 block text-[11px] text-violet-200/55">Improvement streak (healthy days → one praise SMS)</label>
+                      <input id="improvement-streak-days" data-testid="input-improvement-streak-days" type="number" min={2} max={30} step={1} value={improvementStreakDays} onChange={(event) => setImprovementStreakDays(event.target.value)} className={`${inputClass} font-mono`} />
+                    </div>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-4">
+                    <label className="flex items-center gap-2 text-[11px] text-violet-200/55">
+                      <input type="checkbox" checked={weeklyDigestEnabled} onChange={(event) => setWeeklyDigestEnabled(event.target.checked)} className="accent-violet-300" />
+                      Weekly digest SMS enabled (per-student opt-in on the student profile)
+                    </label>
+                    <label className="flex items-center gap-2 text-[11px] text-violet-200/55">
+                      Digest day
+                      <select value={weeklyDigestDay} onChange={(event) => setWeeklyDigestDay(event.target.value)} className="rounded-lg border border-violet-200/15 bg-muted px-2 py-1 font-mono text-xs text-foreground">
+                        <option value="1">Monday</option>
+                        <option value="2">Tuesday</option>
+                        <option value="3">Wednesday</option>
+                        <option value="4">Thursday</option>
+                        <option value="5">Friday</option>
+                        <option value="6">Saturday</option>
+                        <option value="0">Sunday</option>
+                      </select>
+                    </label>
+                  </div>
+                </div>
+                <div className="border-t border-violet-200/[0.08] pt-4">
+                  <p className="text-xs font-semibold text-violet-200/75">Bulk face-scan accuracy</p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-violet-200/40">No face matcher is 100% accurate — the goal is safe uncertainty: a student must match above threshold in several consecutive frames to auto-commit, overlapping faces are routed to review instead of guessed, and low-confidence faces are never recorded. Threshold numbers and per-device lighting history live in Reports → Confidence heatmap.</p>
+                  <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="bulk-consensus-frames" className="mb-1.5 block text-[11px] text-violet-200/55">Consecutive frames required to auto-commit</label>
+                      <input id="bulk-consensus-frames" data-testid="input-bulk-consensus-frames" type="number" min={1} max={5} step={1} value={bulkMinConsecutiveFrames} onChange={(event) => setBulkMinConsecutiveFrames(event.target.value)} className={`${inputClass} font-mono`} />
+                    </div>
+                    <div>
+                      <label htmlFor="bulk-overlap-iou" className="mb-1.5 block text-[11px] text-violet-200/55">Face-overlap IoU limit (contested above)</label>
+                      <input id="bulk-overlap-iou" data-testid="input-bulk-overlap-iou" type="number" min={0.3} max={0.95} step={0.01} value={bulkOverlapIouLimit} onChange={(event) => setBulkOverlapIouLimit(event.target.value)} className={`${inputClass} font-mono`} />
+                    </div>
+                  </div>
                 </div>
                 <button type="submit" className={accentAction} disabled={settingsMutation.isPending || !settingsQuery.data || !canAdmin}>
                   {settingsMutation.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />}Save policy

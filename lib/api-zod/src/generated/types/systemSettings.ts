@@ -19,6 +19,52 @@ export interface SystemSettings {
    */
   reviewRetentionDays: number;
   fanMode: SystemSettingsFanMode;
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  lateWarningThreshold?: number;
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  absenceWarningThreshold?: number;
+  /**
+   * @minimum 2
+   * @maximum 90
+   */
+  absenceUrgentThreshold?: number;
+  /**
+   * @minimum 7
+   * @maximum 120
+   */
+  rollingWindowDays?: number;
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  escalationCooldownDays?: number;
+  /**
+   * @minimum 2
+   * @maximum 30
+   */
+  improvementStreakDays?: number;
+  weeklyDigestEnabled?: boolean;
+  /**
+   * @minimum 0
+   * @maximum 6
+   */
+  weeklyDigestDay?: number;
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  bulkMinConsecutiveFrames?: number;
+  /**
+   * @minimum 0.3
+   * @maximum 0.95
+   */
+  bulkOverlapIouLimit?: number;
   /** @nullable */
   updatedAt: Date | null;
 }

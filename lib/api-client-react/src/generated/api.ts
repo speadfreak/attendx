@@ -35,9 +35,15 @@ import type {
   DashboardStats,
   EncodeFaceBody,
   ErrorResponse,
+  EscalationCase,
+  EscalationPauseBody,
+  EscalationRunInput,
+  EscalationRunResult,
+  EscalationSummary,
   FaceEncodeResponse,
   FaceRecognizeResponse,
   FanOverrideInput,
+  GetScanQualityParams,
   GetTodayAttendanceParams,
   HealthStatus,
   Job,
@@ -47,11 +53,13 @@ import type {
   KillSessionsResponse,
   ListAttendanceParams,
   ListAuditLogsParams,
+  ListEscalationsParams,
   ListSmsLogsParams,
   ListStudentsParams,
   LoginBody,
   LoginResponse,
   MatchReview,
+  PauseStudentEscalation200,
   PiActionInput,
   PiHeartbeatInput,
   PiHeartbeatResponse,
@@ -60,9 +68,13 @@ import type {
   PiStatus,
   PreviewAttendanceClearParams,
   RecognizeFaceBody,
+  ResolveEscalation200,
+  ResolveEscalationBody,
+  ResumeStudentEscalation200,
   RetryFailedSmsLogsBody,
   ReviewDecisionInput,
   ReviewDecisionResponse,
+  ScanQualityReport,
   SmsLog,
   SmsRetryAllResult,
   SmsRetryResult,
@@ -3841,6 +3853,619 @@ export function useListAuditLogs<
   },
 ): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
   const queryOptions = getListAuditLogsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Escalation Dashboard case list (latest escalation per student)
+ */
+export const getListEscalationsUrl = (params?: ListEscalationsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/escalations?${stringifiedParams}`
+    : `/api/escalations`;
+};
+
+export const listEscalations = async (
+  params?: ListEscalationsParams,
+  options?: RequestInit,
+): Promise<EscalationCase[]> => {
+  return customFetch<EscalationCase[]>(getListEscalationsUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListEscalationsQueryKey = (params?: ListEscalationsParams) => {
+  return [`/api/escalations`, ...(params ? [params] : [])] as const;
+};
+
+export const getListEscalationsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listEscalations>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListEscalationsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listEscalations>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListEscalationsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listEscalations>>> = ({
+    signal,
+  }) => listEscalations(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listEscalations>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListEscalationsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listEscalations>>
+>;
+export type ListEscalationsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Escalation Dashboard case list (latest escalation per student)
+ */
+
+export function useListEscalations<
+  TData = Awaited<ReturnType<typeof listEscalations>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: ListEscalationsParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listEscalations>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListEscalationsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Per-tier active counts + intervention stats
+ */
+export const getGetEscalationSummaryUrl = () => {
+  return `/api/escalations/summary`;
+};
+
+export const getEscalationSummary = async (
+  options?: RequestInit,
+): Promise<EscalationSummary> => {
+  return customFetch<EscalationSummary>(getGetEscalationSummaryUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetEscalationSummaryQueryKey = () => {
+  return [`/api/escalations/summary`] as const;
+};
+
+export const getGetEscalationSummaryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getEscalationSummary>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getEscalationSummary>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetEscalationSummaryQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getEscalationSummary>>
+  > = ({ signal }) => getEscalationSummary({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getEscalationSummary>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetEscalationSummaryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getEscalationSummary>>
+>;
+export type GetEscalationSummaryQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Per-tier active counts + intervention stats
+ */
+
+export function useGetEscalationSummary<
+  TData = Awaited<ReturnType<typeof getEscalationSummary>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getEscalationSummary>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetEscalationSummaryQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Manually trigger the chronic-attendance escalation sweep
+ */
+export const getRunEscalationSweepUrl = () => {
+  return `/api/escalations/run`;
+};
+
+export const runEscalationSweep = async (
+  escalationRunInput?: EscalationRunInput,
+  options?: RequestInit,
+): Promise<EscalationRunResult> => {
+  return customFetch<EscalationRunResult>(getRunEscalationSweepUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(escalationRunInput),
+  });
+};
+
+export const getRunEscalationSweepMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runEscalationSweep>>,
+    TError,
+    { data: BodyType<EscalationRunInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof runEscalationSweep>>,
+  TError,
+  { data: BodyType<EscalationRunInput> },
+  TContext
+> => {
+  const mutationKey = ["runEscalationSweep"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof runEscalationSweep>>,
+    { data: BodyType<EscalationRunInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return runEscalationSweep(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RunEscalationSweepMutationResult = NonNullable<
+  Awaited<ReturnType<typeof runEscalationSweep>>
+>;
+export type RunEscalationSweepMutationBody = BodyType<EscalationRunInput>;
+export type RunEscalationSweepMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Manually trigger the chronic-attendance escalation sweep
+ */
+export const useRunEscalationSweep = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof runEscalationSweep>>,
+    TError,
+    { data: BodyType<EscalationRunInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof runEscalationSweep>>,
+  TError,
+  { data: BodyType<EscalationRunInput> },
+  TContext
+> => {
+  return useMutation(getRunEscalationSweepMutationOptions(options));
+};
+
+/**
+ * @summary Mark an escalation resolved (parent followed up) — logs who and when
+ */
+export const getResolveEscalationUrl = (id: number) => {
+  return `/api/escalations/${id}/resolve`;
+};
+
+export const resolveEscalation = async (
+  id: number,
+  resolveEscalationBody?: ResolveEscalationBody,
+  options?: RequestInit,
+): Promise<ResolveEscalation200> => {
+  return customFetch<ResolveEscalation200>(getResolveEscalationUrl(id), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(resolveEscalationBody),
+  });
+};
+
+export const getResolveEscalationMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resolveEscalation>>,
+    TError,
+    { id: number; data: BodyType<ResolveEscalationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resolveEscalation>>,
+  TError,
+  { id: number; data: BodyType<ResolveEscalationBody> },
+  TContext
+> => {
+  const mutationKey = ["resolveEscalation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resolveEscalation>>,
+    { id: number; data: BodyType<ResolveEscalationBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return resolveEscalation(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResolveEscalationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resolveEscalation>>
+>;
+export type ResolveEscalationMutationBody = BodyType<ResolveEscalationBody>;
+export type ResolveEscalationMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Mark an escalation resolved (parent followed up) — logs who and when
+ */
+export const useResolveEscalation = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resolveEscalation>>,
+    TError,
+    { id: number; data: BodyType<ResolveEscalationBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resolveEscalation>>,
+  TError,
+  { id: number; data: BodyType<ResolveEscalationBody> },
+  TContext
+> => {
+  return useMutation(getResolveEscalationMutationOptions(options));
+};
+
+/**
+ * @summary Pause the escalation engine for a student (reason required, audited)
+ */
+export const getPauseStudentEscalationUrl = (id: number) => {
+  return `/api/students/${id}/escalation-pause`;
+};
+
+export const pauseStudentEscalation = async (
+  id: number,
+  escalationPauseBody: EscalationPauseBody,
+  options?: RequestInit,
+): Promise<PauseStudentEscalation200> => {
+  return customFetch<PauseStudentEscalation200>(
+    getPauseStudentEscalationUrl(id),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(escalationPauseBody),
+    },
+  );
+};
+
+export const getPauseStudentEscalationMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pauseStudentEscalation>>,
+    TError,
+    { id: number; data: BodyType<EscalationPauseBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof pauseStudentEscalation>>,
+  TError,
+  { id: number; data: BodyType<EscalationPauseBody> },
+  TContext
+> => {
+  const mutationKey = ["pauseStudentEscalation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof pauseStudentEscalation>>,
+    { id: number; data: BodyType<EscalationPauseBody> }
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return pauseStudentEscalation(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PauseStudentEscalationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof pauseStudentEscalation>>
+>;
+export type PauseStudentEscalationMutationBody = BodyType<EscalationPauseBody>;
+export type PauseStudentEscalationMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Pause the escalation engine for a student (reason required, audited)
+ */
+export const usePauseStudentEscalation = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof pauseStudentEscalation>>,
+    TError,
+    { id: number; data: BodyType<EscalationPauseBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof pauseStudentEscalation>>,
+  TError,
+  { id: number; data: BodyType<EscalationPauseBody> },
+  TContext
+> => {
+  return useMutation(getPauseStudentEscalationMutationOptions(options));
+};
+
+/**
+ * @summary Clear the escalation pause for a student
+ */
+export const getResumeStudentEscalationUrl = (id: number) => {
+  return `/api/students/${id}/escalation-resume`;
+};
+
+export const resumeStudentEscalation = async (
+  id: number,
+  options?: RequestInit,
+): Promise<ResumeStudentEscalation200> => {
+  return customFetch<ResumeStudentEscalation200>(
+    getResumeStudentEscalationUrl(id),
+    {
+      ...options,
+      method: "POST",
+    },
+  );
+};
+
+export const getResumeStudentEscalationMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resumeStudentEscalation>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resumeStudentEscalation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  const mutationKey = ["resumeStudentEscalation"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resumeStudentEscalation>>,
+    { id: number }
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return resumeStudentEscalation(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResumeStudentEscalationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resumeStudentEscalation>>
+>;
+
+export type ResumeStudentEscalationMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Clear the escalation pause for a student
+ */
+export const useResumeStudentEscalation = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resumeStudentEscalation>>,
+    TError,
+    { id: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resumeStudentEscalation>>,
+  TError,
+  { id: number },
+  TContext
+> => {
+  return useMutation(getResumeStudentEscalationMutationOptions(options));
+};
+
+/**
+ * @summary Per-device bulk-scan quality (brightness, consensus, commit rate)
+ */
+export const getGetScanQualityUrl = (params?: GetScanQualityParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/reports/scan-quality?${stringifiedParams}`
+    : `/api/reports/scan-quality`;
+};
+
+export const getScanQuality = async (
+  params?: GetScanQualityParams,
+  options?: RequestInit,
+): Promise<ScanQualityReport> => {
+  return customFetch<ScanQualityReport>(getGetScanQualityUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetScanQualityQueryKey = (params?: GetScanQualityParams) => {
+  return [`/api/reports/scan-quality`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetScanQualityQueryOptions = <
+  TData = Awaited<ReturnType<typeof getScanQuality>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetScanQualityParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getScanQuality>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetScanQualityQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getScanQuality>>> = ({
+    signal,
+  }) => getScanQuality(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getScanQuality>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetScanQualityQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getScanQuality>>
+>;
+export type GetScanQualityQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Per-device bulk-scan quality (brightness, consensus, commit rate)
+ */
+
+export function useGetScanQuality<
+  TData = Awaited<ReturnType<typeof getScanQuality>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetScanQualityParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getScanQuality>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetScanQualityQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

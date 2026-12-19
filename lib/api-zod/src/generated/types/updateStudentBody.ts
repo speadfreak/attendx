@@ -5,6 +5,7 @@
  * AttendX intelligent attendance and Pi operations API
  * OpenAPI spec version: 0.1.0
  */
+import type { UpdateStudentBodyStream } from "./updateStudentBodyStream";
 
 export interface UpdateStudentBody {
   name?: string;
@@ -13,4 +14,9 @@ export interface UpdateStudentBody {
   parentPhone?: string;
   /** @nullable */
   photoUrl?: string | null;
+  /**
+   * Only legal for grades 11/12; auto-derived from the classroom when omitted
+   * @nullable
+   */
+  stream?: UpdateStudentBodyStream;
 }

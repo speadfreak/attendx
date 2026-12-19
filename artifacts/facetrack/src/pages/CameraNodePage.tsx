@@ -71,6 +71,28 @@ const MAX_SPOOL = 60;
 const PAIR_REGION_ID = "atx-pair-region";
 const QR_REGION_ID = "atx-qr-region";
 
+// Phase 8: per-frame brightness telemetry (0-255) — feeds the server's
+// lighting-resilience metadata so the Scan Quality report can surface
+// "this gate camera underperforms in morning glare" patterns.
+let brightnessCanvas: HTMLCanvasElement | null = null;
+function sampleFrameBrightness(video: HTMLVideoElement): number {
+  if (!video.videoWidth || !video.videoHeight) return -1;
+  if (!brightnessCanvas) {
+    brightnessCanvas = document.createElement("canvas");
+    brightnessCanvas.width = 32;
+    brightnessCanvas.height = 32;
+  }
+  const ctx = brightnessCanvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return -1;
+  ctx.drawImage(video, 0, 0, 32, 32);
+  const { data } = ctx.getImageData(0, 0, 32, 32);
+  let sum = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+  }
+  return Math.round(sum / (data.length / 4));
+}
+
 /**
  * Detector options live in src/lib/faceApi.ts (detectFacesDetailed) and are
  * shared with the Active Scan console — identical accuracy on both ends.
@@ -186,6 +208,9 @@ export default function CameraNodePage() {
   const [facesInView, setFacesInView] = useState<number | null>(null);
   const [faceFeed, setFaceFeed] = useState<FaceFeedItem[]>([]);
   const [committedCount, setCommittedCount] = useState(0);
+  const [sessionDetected, setSessionDetected] = useState(0);
+  const [sessionCommitted, setSessionCommitted] = useState(0);
+  const [sessionReview, setSessionReview] = useState(0);
   const [faceSyncError, setFaceSyncError] = useState<string | null>(null);
   const [modelStatus, setModelStatus] = useState<LoadStatus>("idle");
   const [verdict, setVerdict] = useState<QrVerdict | null>(null);
@@ -203,7 +228,7 @@ export default function CameraNodePage() {
   const endedHandlerRef = useRef<(() => void) | null>(null);
   const healthRef = useRef(new HealthMonitor());
   const barcodeEngineRef = useRef(new BarcodeDetectorEngine());
-  const framesRef = useRef<number[][][]>([]);
+  const framesRef = useRef<Array<{ descriptors: number[][]; boxes: Array<number[] | null>; brightness: number }>>([]);
   const flushingRef = useRef(false);
   const lastFlushAtRef = useRef(0);
   const feedIdRef = useRef(0);
@@ -442,8 +467,15 @@ export default function CameraNodePage() {
     framesRef.current = [];
     lastFlushAtRef.current = Date.now();
     try {
-      const res = await bulkMatch(tokenRef.current, uuid(), frames.map((descriptors) => ({ descriptors })));
+      const res = await bulkMatch(tokenRef.current, uuid(), frames.map((frame) => ({
+        descriptors: frame.descriptors,
+        boxes: frame.boxes,
+        brightness: frame.brightness >= 0 ? frame.brightness : undefined,
+      })));
       setFaceSyncError(null);
+      setSessionDetected((c) => c + (res.detectedCount ?? frames.reduce((sum, f) => sum + f.descriptors.length, 0)));
+      setSessionCommitted((c) => c + (res.committedCount ?? 0));
+      setSessionReview((c) => c + (res.reviewQueued ?? 0));
       if (res.matched.length > 0) {
         const rows = [...res.matched].sort((a, b) => b.confidence - a.confidence);
         const items: FaceFeedItem[] = rows.map((row) => ({
@@ -518,6 +550,9 @@ export default function CameraNodePage() {
     setIdentity(null);
     setFaceFeed([]);
     setCommittedCount(0);
+    setSessionDetected(0);
+    setSessionCommitted(0);
+    setSessionReview(0);
     setFaceSyncError(null);
     setOperatorQuality(null);
     setLocalQuality(null);
@@ -1073,9 +1108,12 @@ export default function CameraNodePage() {
             trackerRef.current.update(detections, Date.now());
             facesRef.current = detections;
             primaryBoxRef.current = { box: trackerRef.current.primary() ?? detections[0].box, at: Date.now() };
-            framesRef.current.push(
-              detections.slice(0, 20).map((d) => Array.from(d.descriptor)),
-            );
+            const sampled = detections.slice(0, 20);
+            framesRef.current.push({
+              descriptors: sampled.map((d) => Array.from(d.descriptor)),
+              boxes: sampled.map((d) => [d.box.x, d.box.y, d.box.width, d.box.height] as number[]),
+              brightness: sampleFrameBrightness(video),
+            });
             while (framesRef.current.length > MAX_FRAMES_PER_BATCH) framesRef.current.shift();
             if (Date.now() - lastFlushAtRef.current >= FACE_FLUSH_INTERVAL_MS) {
               void flushFaces();
@@ -1747,12 +1785,25 @@ export default function CameraNodePage() {
         )}
       </AnimatePresence>
 
+      {/* Phase 8: live bulk-scan session tally — real-time proof the system works at scale */}
+      {mode === "face" && (sessionDetected > 0 || sessionCommitted > 0 || sessionReview > 0) && (
+        <div className="absolute bottom-64 left-3 z-20">
+          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/50 px-3 py-2 text-white backdrop-blur-md">
+            <span className="font-mono text-xs text-white/70">{sessionDetected} detected</span>
+            <span className="text-white/25">·</span>
+            <span className="font-mono text-xs font-semibold text-emerald-300">{sessionCommitted} auto-matched</span>
+            <span className="text-white/25">·</span>
+            <span className="font-mono text-xs text-amber-300">{sessionReview} to review</span>
+          </div>
+        </div>
+      )}
+
       {/* recent matches feed */}
       {mode === "face" && faceFeed.length > 0 && (
         <div className="absolute bottom-44 left-3 z-20 w-64 sm:w-72">
           <div className={`max-h-40 overflow-y-auto rounded-2xl border border-white/10 bg-black/50 text-white backdrop-blur-md ${SCROLLBAR_CLASSES}`}>
             <p className="sticky top-0 bg-black/70 px-3 py-1.5 text-[10px] font-semibold tracking-wider text-white/40 backdrop-blur">
-              Recent matches — {committedCount} committed today
+              Session: {sessionCommitted} auto-matched · {sessionReview} sent to review
             </p>
             <ul className="divide-y divide-white/5">
               {faceFeed.map((item) => (

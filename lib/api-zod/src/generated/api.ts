@@ -62,6 +62,20 @@ export const ListStudentsResponseItem = zod.object({
   parentPhone: zod.string(),
   photoUrl: zod.string().nullable(),
   qrCode: zod.string().nullable(),
+  stream: zod
+    .union([zod.literal("natural"), zod.literal("social"), zod.literal(null)])
+    .nullish()
+    .describe("Phase 8 — only populated for grades 11\/12 (natural\/social)"),
+  escalationPaused: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Phase 8 — admin override; the escalation engine never touches paused students",
+    ),
+  weeklyDigest: zod
+    .boolean()
+    .optional()
+    .describe("Phase 8 — opt-in weekly attendance summary SMS for the parent"),
   hasFaceEncoding: zod.boolean(),
   createdAt: zod.string(),
 });
@@ -76,6 +90,12 @@ export const CreateStudentBody = zod.object({
   classroomId: zod.number().nullish(),
   parentPhone: zod.string(),
   photoUrl: zod.string().nullish(),
+  stream: zod
+    .union([zod.literal("natural"), zod.literal("social"), zod.literal(null)])
+    .nullish()
+    .describe(
+      "Only legal for grades 11\/12; a stream on a grade 9\/10 row is rejected",
+    ),
 });
 
 /**
@@ -94,6 +114,20 @@ export const GetStudentResponse = zod.object({
   parentPhone: zod.string(),
   photoUrl: zod.string().nullable(),
   qrCode: zod.string().nullable(),
+  stream: zod
+    .union([zod.literal("natural"), zod.literal("social"), zod.literal(null)])
+    .nullish()
+    .describe("Phase 8 — only populated for grades 11\/12 (natural\/social)"),
+  escalationPaused: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Phase 8 — admin override; the escalation engine never touches paused students",
+    ),
+  weeklyDigest: zod
+    .boolean()
+    .optional()
+    .describe("Phase 8 — opt-in weekly attendance summary SMS for the parent"),
   hasFaceEncoding: zod.boolean(),
   createdAt: zod.string(),
 });
@@ -110,6 +144,12 @@ export const UpdateStudentBody = zod.object({
   classroomId: zod.number().nullish(),
   parentPhone: zod.string().optional(),
   photoUrl: zod.string().nullish(),
+  stream: zod
+    .union([zod.literal("natural"), zod.literal("social"), zod.literal(null)])
+    .nullish()
+    .describe(
+      "Only legal for grades 11\/12; auto-derived from the classroom when omitted",
+    ),
 });
 
 export const UpdateStudentResponse = zod.object({
@@ -121,6 +161,20 @@ export const UpdateStudentResponse = zod.object({
   parentPhone: zod.string(),
   photoUrl: zod.string().nullable(),
   qrCode: zod.string().nullable(),
+  stream: zod
+    .union([zod.literal("natural"), zod.literal("social"), zod.literal(null)])
+    .nullish()
+    .describe("Phase 8 — only populated for grades 11\/12 (natural\/social)"),
+  escalationPaused: zod
+    .boolean()
+    .optional()
+    .describe(
+      "Phase 8 — admin override; the escalation engine never touches paused students",
+    ),
+  weeklyDigest: zod
+    .boolean()
+    .optional()
+    .describe("Phase 8 — opt-in weekly attendance summary SMS for the parent"),
   hasFaceEncoding: zod.boolean(),
   createdAt: zod.string(),
 });
@@ -140,6 +194,28 @@ export const ListClassroomsResponseItem = zod.object({
   name: zod.string(),
   description: zod.string().nullable(),
   teacherName: zod.string().nullable(),
+  grade: zod
+    .union([
+      zod.literal(9),
+      zod.literal(10),
+      zod.literal(11),
+      zod.literal(12),
+      zod.literal(null),
+    ])
+    .nullish()
+    .describe(
+      "Phase 8 — structured secondary section grade; null = legacy free-form room",
+    ),
+  section: zod
+    .string()
+    .nullish()
+    .describe("Phase 8 — section letter A–Q excluding F"),
+  stream: zod
+    .union([zod.literal("natural"), zod.literal("social"), zod.literal(null)])
+    .nullish()
+    .describe(
+      "Phase 8 — only for grades 11\/12; sections are distinct per stream",
+    ),
   studentCount: zod.number(),
   createdAt: zod.string(),
 });
@@ -152,6 +228,20 @@ export const CreateClassroomBody = zod.object({
   name: zod.string(),
   description: zod.string().nullish(),
   teacherName: zod.string().nullish(),
+  grade: zod
+    .union([
+      zod.literal(9),
+      zod.literal(10),
+      zod.literal(11),
+      zod.literal(12),
+      zod.literal(null),
+    ])
+    .nullish(),
+  section: zod.string().nullish().describe("Letter A–Q excluding F"),
+  stream: zod
+    .union([zod.literal("natural"), zod.literal("social"), zod.literal(null)])
+    .nullish()
+    .describe("Only legal when grade is 11 or 12"),
 });
 
 /**
@@ -166,6 +256,28 @@ export const GetClassroomResponse = zod.object({
   name: zod.string(),
   description: zod.string().nullable(),
   teacherName: zod.string().nullable(),
+  grade: zod
+    .union([
+      zod.literal(9),
+      zod.literal(10),
+      zod.literal(11),
+      zod.literal(12),
+      zod.literal(null),
+    ])
+    .nullish()
+    .describe(
+      "Phase 8 — structured secondary section grade; null = legacy free-form room",
+    ),
+  section: zod
+    .string()
+    .nullish()
+    .describe("Phase 8 — section letter A–Q excluding F"),
+  stream: zod
+    .union([zod.literal("natural"), zod.literal("social"), zod.literal(null)])
+    .nullish()
+    .describe(
+      "Phase 8 — only for grades 11\/12; sections are distinct per stream",
+    ),
   studentCount: zod.number(),
   createdAt: zod.string(),
 });
@@ -188,6 +300,28 @@ export const UpdateClassroomResponse = zod.object({
   name: zod.string(),
   description: zod.string().nullable(),
   teacherName: zod.string().nullable(),
+  grade: zod
+    .union([
+      zod.literal(9),
+      zod.literal(10),
+      zod.literal(11),
+      zod.literal(12),
+      zod.literal(null),
+    ])
+    .nullish()
+    .describe(
+      "Phase 8 — structured secondary section grade; null = legacy free-form room",
+    ),
+  section: zod
+    .string()
+    .nullish()
+    .describe("Phase 8 — section letter A–Q excluding F"),
+  stream: zod
+    .union([zod.literal("natural"), zod.literal("social"), zod.literal(null)])
+    .nullish()
+    .describe(
+      "Phase 8 — only for grades 11\/12; sections are distinct per stream",
+    ),
   studentCount: zod.number(),
   createdAt: zod.string(),
 });
@@ -698,6 +832,9 @@ export const RetryJobResponse = zod.object({
 export const bulkMatchAttendanceBodyFramesItemDescriptorsItemMin = 128;
 export const bulkMatchAttendanceBodyFramesItemDescriptorsItemMax = 128;
 
+export const bulkMatchAttendanceBodyFramesItemBoxesItemOneMin = 4;
+export const bulkMatchAttendanceBodyFramesItemBoxesItemOneMax = 4;
+
 export const BulkMatchAttendanceBody = zod.object({
   batchId: zod.string().uuid(),
   classroomId: zod.number().nullish(),
@@ -710,6 +847,26 @@ export const BulkMatchAttendanceBody = zod.object({
             .min(bulkMatchAttendanceBodyFramesItemDescriptorsItemMin)
             .max(bulkMatchAttendanceBodyFramesItemDescriptorsItemMax),
         ),
+        boxes: zod
+          .array(
+            zod.union([
+              zod
+                .array(zod.number())
+                .min(bulkMatchAttendanceBodyFramesItemBoxesItemOneMin)
+                .max(bulkMatchAttendanceBodyFramesItemBoxesItemOneMax),
+              zod.null(),
+            ]),
+          )
+          .optional()
+          .describe(
+            "Phase 8 — detector face rects [x, y, w, h] aligned with descriptors (null when unavailable); enables spatial overlap dedup",
+          ),
+        brightness: zod
+          .number()
+          .nullish()
+          .describe(
+            "Phase 8 — average frame brightness 0-255 (lighting resilience telemetry)",
+          ),
       }),
     )
     .min(1),
@@ -796,6 +953,29 @@ export const getSystemSettingsResponseConfidenceThresholdMax = 1;
 
 export const getSystemSettingsResponseReviewRetentionDaysMax = 365;
 
+export const getSystemSettingsResponseLateWarningThresholdMax = 60;
+
+export const getSystemSettingsResponseAbsenceWarningThresholdMax = 60;
+
+export const getSystemSettingsResponseAbsenceUrgentThresholdMin = 2;
+export const getSystemSettingsResponseAbsenceUrgentThresholdMax = 90;
+
+export const getSystemSettingsResponseRollingWindowDaysMin = 7;
+export const getSystemSettingsResponseRollingWindowDaysMax = 120;
+
+export const getSystemSettingsResponseEscalationCooldownDaysMax = 60;
+
+export const getSystemSettingsResponseImprovementStreakDaysMin = 2;
+export const getSystemSettingsResponseImprovementStreakDaysMax = 30;
+
+export const getSystemSettingsResponseWeeklyDigestDayMin = 0;
+export const getSystemSettingsResponseWeeklyDigestDayMax = 6;
+
+export const getSystemSettingsResponseBulkMinConsecutiveFramesMax = 5;
+
+export const getSystemSettingsResponseBulkOverlapIouLimitMin = 0.3;
+export const getSystemSettingsResponseBulkOverlapIouLimitMax = 0.95;
+
 export const GetSystemSettingsResponse = zod.object({
   confidenceThreshold: zod
     .number()
@@ -806,6 +986,52 @@ export const GetSystemSettingsResponse = zod.object({
     .min(1)
     .max(getSystemSettingsResponseReviewRetentionDaysMax),
   fanMode: zod.enum(["auto", "on", "off"]),
+  lateWarningThreshold: zod
+    .number()
+    .min(1)
+    .max(getSystemSettingsResponseLateWarningThresholdMax)
+    .optional(),
+  absenceWarningThreshold: zod
+    .number()
+    .min(1)
+    .max(getSystemSettingsResponseAbsenceWarningThresholdMax)
+    .optional(),
+  absenceUrgentThreshold: zod
+    .number()
+    .min(getSystemSettingsResponseAbsenceUrgentThresholdMin)
+    .max(getSystemSettingsResponseAbsenceUrgentThresholdMax)
+    .optional(),
+  rollingWindowDays: zod
+    .number()
+    .min(getSystemSettingsResponseRollingWindowDaysMin)
+    .max(getSystemSettingsResponseRollingWindowDaysMax)
+    .optional(),
+  escalationCooldownDays: zod
+    .number()
+    .min(1)
+    .max(getSystemSettingsResponseEscalationCooldownDaysMax)
+    .optional(),
+  improvementStreakDays: zod
+    .number()
+    .min(getSystemSettingsResponseImprovementStreakDaysMin)
+    .max(getSystemSettingsResponseImprovementStreakDaysMax)
+    .optional(),
+  weeklyDigestEnabled: zod.boolean().optional(),
+  weeklyDigestDay: zod
+    .number()
+    .min(getSystemSettingsResponseWeeklyDigestDayMin)
+    .max(getSystemSettingsResponseWeeklyDigestDayMax)
+    .optional(),
+  bulkMinConsecutiveFrames: zod
+    .number()
+    .min(1)
+    .max(getSystemSettingsResponseBulkMinConsecutiveFramesMax)
+    .optional(),
+  bulkOverlapIouLimit: zod
+    .number()
+    .min(getSystemSettingsResponseBulkOverlapIouLimitMin)
+    .max(getSystemSettingsResponseBulkOverlapIouLimitMax)
+    .optional(),
   updatedAt: zod.coerce.date().nullable(),
 });
 
@@ -816,6 +1042,29 @@ export const updateSystemSettingsBodyConfidenceThresholdMin = 0.1;
 export const updateSystemSettingsBodyConfidenceThresholdMax = 0.99;
 
 export const updateSystemSettingsBodyReviewRetentionDaysMax = 365;
+
+export const updateSystemSettingsBodyLateWarningThresholdMax = 60;
+
+export const updateSystemSettingsBodyAbsenceWarningThresholdMax = 60;
+
+export const updateSystemSettingsBodyAbsenceUrgentThresholdMin = 2;
+export const updateSystemSettingsBodyAbsenceUrgentThresholdMax = 90;
+
+export const updateSystemSettingsBodyRollingWindowDaysMin = 7;
+export const updateSystemSettingsBodyRollingWindowDaysMax = 120;
+
+export const updateSystemSettingsBodyEscalationCooldownDaysMax = 60;
+
+export const updateSystemSettingsBodyImprovementStreakDaysMin = 2;
+export const updateSystemSettingsBodyImprovementStreakDaysMax = 30;
+
+export const updateSystemSettingsBodyWeeklyDigestDayMin = 0;
+export const updateSystemSettingsBodyWeeklyDigestDayMax = 6;
+
+export const updateSystemSettingsBodyBulkMinConsecutiveFramesMax = 5;
+
+export const updateSystemSettingsBodyBulkOverlapIouLimitMin = 0.3;
+export const updateSystemSettingsBodyBulkOverlapIouLimitMax = 0.95;
 
 export const UpdateSystemSettingsBody = zod.object({
   confidenceThreshold: zod
@@ -828,12 +1077,89 @@ export const UpdateSystemSettingsBody = zod.object({
     .min(1)
     .max(updateSystemSettingsBodyReviewRetentionDaysMax)
     .optional(),
+  lateWarningThreshold: zod
+    .number()
+    .min(1)
+    .max(updateSystemSettingsBodyLateWarningThresholdMax)
+    .optional(),
+  absenceWarningThreshold: zod
+    .number()
+    .min(1)
+    .max(updateSystemSettingsBodyAbsenceWarningThresholdMax)
+    .optional(),
+  absenceUrgentThreshold: zod
+    .number()
+    .min(updateSystemSettingsBodyAbsenceUrgentThresholdMin)
+    .max(updateSystemSettingsBodyAbsenceUrgentThresholdMax)
+    .optional()
+    .describe("Must be higher than absenceWarningThreshold"),
+  rollingWindowDays: zod
+    .number()
+    .min(updateSystemSettingsBodyRollingWindowDaysMin)
+    .max(updateSystemSettingsBodyRollingWindowDaysMax)
+    .optional(),
+  escalationCooldownDays: zod
+    .number()
+    .min(1)
+    .max(updateSystemSettingsBodyEscalationCooldownDaysMax)
+    .optional(),
+  improvementStreakDays: zod
+    .number()
+    .min(updateSystemSettingsBodyImprovementStreakDaysMin)
+    .max(updateSystemSettingsBodyImprovementStreakDaysMax)
+    .optional(),
+  weeklyDigestEnabled: zod.boolean().optional(),
+  weeklyDigestDay: zod
+    .number()
+    .min(updateSystemSettingsBodyWeeklyDigestDayMin)
+    .max(updateSystemSettingsBodyWeeklyDigestDayMax)
+    .optional()
+    .describe("0 = Sunday … 6 = Saturday"),
+  bulkMinConsecutiveFrames: zod
+    .number()
+    .min(1)
+    .max(updateSystemSettingsBodyBulkMinConsecutiveFramesMax)
+    .optional()
+    .describe(
+      "Consecutive frames required before a bulk face match auto-commits",
+    ),
+  bulkOverlapIouLimit: zod
+    .number()
+    .min(updateSystemSettingsBodyBulkOverlapIouLimitMin)
+    .max(updateSystemSettingsBodyBulkOverlapIouLimitMax)
+    .optional()
+    .describe(
+      "Faces whose boxes overlap (IoU) above this are contested, never auto-committed",
+    ),
 });
 
 export const updateSystemSettingsResponseConfidenceThresholdMin = 0;
 export const updateSystemSettingsResponseConfidenceThresholdMax = 1;
 
 export const updateSystemSettingsResponseReviewRetentionDaysMax = 365;
+
+export const updateSystemSettingsResponseLateWarningThresholdMax = 60;
+
+export const updateSystemSettingsResponseAbsenceWarningThresholdMax = 60;
+
+export const updateSystemSettingsResponseAbsenceUrgentThresholdMin = 2;
+export const updateSystemSettingsResponseAbsenceUrgentThresholdMax = 90;
+
+export const updateSystemSettingsResponseRollingWindowDaysMin = 7;
+export const updateSystemSettingsResponseRollingWindowDaysMax = 120;
+
+export const updateSystemSettingsResponseEscalationCooldownDaysMax = 60;
+
+export const updateSystemSettingsResponseImprovementStreakDaysMin = 2;
+export const updateSystemSettingsResponseImprovementStreakDaysMax = 30;
+
+export const updateSystemSettingsResponseWeeklyDigestDayMin = 0;
+export const updateSystemSettingsResponseWeeklyDigestDayMax = 6;
+
+export const updateSystemSettingsResponseBulkMinConsecutiveFramesMax = 5;
+
+export const updateSystemSettingsResponseBulkOverlapIouLimitMin = 0.3;
+export const updateSystemSettingsResponseBulkOverlapIouLimitMax = 0.95;
 
 export const UpdateSystemSettingsResponse = zod.object({
   confidenceThreshold: zod
@@ -845,6 +1171,52 @@ export const UpdateSystemSettingsResponse = zod.object({
     .min(1)
     .max(updateSystemSettingsResponseReviewRetentionDaysMax),
   fanMode: zod.enum(["auto", "on", "off"]),
+  lateWarningThreshold: zod
+    .number()
+    .min(1)
+    .max(updateSystemSettingsResponseLateWarningThresholdMax)
+    .optional(),
+  absenceWarningThreshold: zod
+    .number()
+    .min(1)
+    .max(updateSystemSettingsResponseAbsenceWarningThresholdMax)
+    .optional(),
+  absenceUrgentThreshold: zod
+    .number()
+    .min(updateSystemSettingsResponseAbsenceUrgentThresholdMin)
+    .max(updateSystemSettingsResponseAbsenceUrgentThresholdMax)
+    .optional(),
+  rollingWindowDays: zod
+    .number()
+    .min(updateSystemSettingsResponseRollingWindowDaysMin)
+    .max(updateSystemSettingsResponseRollingWindowDaysMax)
+    .optional(),
+  escalationCooldownDays: zod
+    .number()
+    .min(1)
+    .max(updateSystemSettingsResponseEscalationCooldownDaysMax)
+    .optional(),
+  improvementStreakDays: zod
+    .number()
+    .min(updateSystemSettingsResponseImprovementStreakDaysMin)
+    .max(updateSystemSettingsResponseImprovementStreakDaysMax)
+    .optional(),
+  weeklyDigestEnabled: zod.boolean().optional(),
+  weeklyDigestDay: zod
+    .number()
+    .min(updateSystemSettingsResponseWeeklyDigestDayMin)
+    .max(updateSystemSettingsResponseWeeklyDigestDayMax)
+    .optional(),
+  bulkMinConsecutiveFrames: zod
+    .number()
+    .min(1)
+    .max(updateSystemSettingsResponseBulkMinConsecutiveFramesMax)
+    .optional(),
+  bulkOverlapIouLimit: zod
+    .number()
+    .min(updateSystemSettingsResponseBulkOverlapIouLimitMin)
+    .max(updateSystemSettingsResponseBulkOverlapIouLimitMax)
+    .optional(),
   updatedAt: zod.coerce.date().nullable(),
 });
 
@@ -919,3 +1291,178 @@ export const ListAuditLogsResponseItem = zod.object({
   createdAt: zod.coerce.date(),
 });
 export const ListAuditLogsResponse = zod.array(ListAuditLogsResponseItem);
+
+/**
+ * @summary Escalation Dashboard case list (latest escalation per student)
+ */
+export const ListEscalationsQueryParams = zod.object({
+  tier: zod
+    .union([zod.literal(1), zod.literal(2), zod.literal(3), zod.literal(null)])
+    .nullish(),
+  status: zod.enum(["active", "resolved", "suppressed"]).optional(),
+  sort: zod
+    .enum(["tier_desc", "tier_asc", "recent", "oldest", "name"])
+    .optional(),
+});
+
+export const ListEscalationsResponseItem = zod.object({
+  id: zod.number(),
+  studentId: zod.number(),
+  studentName: zod.string(),
+  studentRef: zod.string(),
+  parentPhone: zod.string(),
+  classroomId: zod.number().nullable(),
+  classroomName: zod.string().nullable(),
+  grade: zod.number().nullable(),
+  stream: zod
+    .union([zod.literal("natural"), zod.literal("social"), zod.literal(null)])
+    .nullable(),
+  escalationPaused: zod.boolean(),
+  escalationPauseReason: zod.string().nullish(),
+  weeklyDigest: zod.boolean(),
+  tier: zod.union([zod.literal(1), zod.literal(2), zod.literal(3)]),
+  triggerDate: zod.coerce.date(),
+  daysOpen: zod.number(),
+  countsAtTrigger: zod
+    .object({
+      absenceCount: zod.number(),
+      lateCount: zod.number(),
+      windowDays: zod.number(),
+      attendanceRate: zod.number().describe("0-100"),
+    })
+    .describe("Rolling-window counts at the moment the tier fired"),
+  status: zod.enum(["active", "resolved", "suppressed"]),
+  parentReply: zod.string().nullish(),
+  parentRepliedAt: zod.string().nullish(),
+  smsStatus: zod.string().nullish(),
+  smsSentAt: zod.string().nullish(),
+  resolvedByName: zod.string().nullish(),
+  resolvedAt: zod.string().nullish(),
+});
+export const ListEscalationsResponse = zod.array(ListEscalationsResponseItem);
+
+/**
+ * @summary Per-tier active counts + intervention stats
+ */
+export const GetEscalationSummaryResponse = zod.object({
+  tier1: zod.number(),
+  tier2: zod.number(),
+  tier3: zod.number(),
+  parentReplied: zod.number(),
+  paused: zod.number(),
+  resolvedThisWeek: zod.number(),
+});
+
+/**
+ * @summary Manually trigger the chronic-attendance escalation sweep
+ */
+export const RunEscalationSweepBody = zod.object({
+  force: zod
+    .boolean()
+    .optional()
+    .describe("Bypass the once-per-day guard (manual demo trigger)"),
+});
+
+export const RunEscalationSweepResponse = zod.object({
+  evaluated: zod.number(),
+  tier1Fired: zod.number(),
+  tier2Fired: zod.number(),
+  tier3Fired: zod.number(),
+  improvementSent: zod.number(),
+  digestSent: zod.number(),
+  skippedPaused: zod.number(),
+  skippedCooldown: zod.number(),
+  skippedReason: zod.string().nullish(),
+});
+
+/**
+ * @summary Mark an escalation resolved (parent followed up) — logs who and when
+ */
+export const ResolveEscalationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const resolveEscalationBodyNoteMax = 500;
+
+export const ResolveEscalationBody = zod.object({
+  note: zod.string().max(resolveEscalationBodyNoteMax).optional(),
+});
+
+export const ResolveEscalationResponse = zod.object({
+  ok: zod.boolean().optional(),
+  id: zod.number().optional(),
+  status: zod.string().optional(),
+});
+
+/**
+ * @summary Pause the escalation engine for a student (reason required, audited)
+ */
+export const PauseStudentEscalationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const pauseStudentEscalationBodyReasonMin = 3;
+export const pauseStudentEscalationBodyReasonMax = 500;
+
+export const PauseStudentEscalationBody = zod.object({
+  reason: zod
+    .string()
+    .min(pauseStudentEscalationBodyReasonMin)
+    .max(pauseStudentEscalationBodyReasonMax)
+    .describe("Required — logged to the audit trail"),
+});
+
+export const PauseStudentEscalationResponse = zod.object({
+  ok: zod.boolean().optional(),
+  studentId: zod.number().optional(),
+  escalationPaused: zod.boolean().optional(),
+  reason: zod.string().optional(),
+});
+
+/**
+ * @summary Clear the escalation pause for a student
+ */
+export const ResumeStudentEscalationParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const ResumeStudentEscalationResponse = zod.object({
+  ok: zod.boolean().optional(),
+  studentId: zod.number().optional(),
+  escalationPaused: zod.boolean().optional(),
+});
+
+/**
+ * @summary Per-device bulk-scan quality (brightness, consensus, commit rate)
+ */
+export const getScanQualityQueryDaysMin = 7;
+export const getScanQualityQueryDaysMax = 120;
+
+export const GetScanQualityQueryParams = zod.object({
+  days: zod.coerce
+    .number()
+    .min(getScanQualityQueryDaysMin)
+    .max(getScanQualityQueryDaysMax)
+    .optional(),
+});
+
+export const GetScanQualityResponse = zod.object({
+  days: zod.number(),
+  devices: zod.array(
+    zod.object({
+      deviceId: zod.string(),
+      batches: zod.number(),
+      frames: zod.number(),
+      detected: zod.number(),
+      committed: zod.number(),
+      reviewQueued: zod.number(),
+      skipped: zod.number(),
+      overlapSuppressed: zod.number(),
+      avgBrightness: zod.number().nullish(),
+      lowLightShare: zod.number().nullish(),
+      commitRate: zod.number().nullish(),
+      lastBatchAt: zod.string().nullish(),
+    }),
+  ),
+  totalBatches: zod.number(),
+});

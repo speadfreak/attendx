@@ -31,6 +31,31 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   // AfroMessage Sender Name shown as FROM to parents (verified in the
   // AfroMessage dashboard); empty → the identifier's default short code.
   smsAfroSenderName: null as string | null,
+  // ── Phase 8: chronic attendance escalation engine ─────────────────
+  // Rolling-window counts (NOT lifetime totals): absences/lates measured
+  // over `rollingWindowDays` calendar days. Tier 1 fires when either count
+  // crosses its warning threshold; tier 3 only past the higher urgent
+  // threshold. Same tier can't re-fire for the same student within
+  // `escalationCooldownDays` (no daily badgering).
+  lateWarningThreshold: 3,
+  absenceWarningThreshold: 3,
+  absenceUrgentThreshold: 6,
+  rollingWindowDays: 30,
+  escalationCooldownDays: 7,
+  // Section 2.2: healthy-streak length (school days) before ONE positive
+  // improvement SMS closes the loop on a previously escalated student.
+  improvementStreakDays: 5,
+  // Section 2.4: weekly digest master switch (per-student opt-in is the
+  // students.weekly_digest flag). 0=Sun..6=Sat; default Friday.
+  weeklyDigestEnabled: false,
+  weeklyDigestDay: 5,
+  // ── Phase 8: bulk face-scan accuracy hardening ─────────────────────
+  // Consecutive frames the SAME student must match above threshold before
+  // auto-commit (multi-frame consensus — cuts single-frame false positives).
+  bulkMinConsecutiveFrames: 2,
+  // Two detected faces whose boxes overlap with IoU above this are treated
+  // as contested (occlusion/crowding) → routed to review, never guessed.
+  bulkOverlapIouLimit: 0.55,
 };
 
 export type FanMode = "auto" | "on" | "off";
@@ -75,6 +100,12 @@ function normalizedPct(value: unknown, fallback: number, min: number, max: numbe
   return n;
 }
 
+function normalizedInt(value: unknown, fallback: number, min: number, max: number): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || !Number.isInteger(n) || n < min || n > max) return fallback;
+  return n;
+}
+
 export async function getSystemSettings() {
   const rows = await db.select().from(systemSettingsTable);
   const values = new Map(rows.map((row) => [row.key, String(row.value)]));
@@ -95,6 +126,21 @@ export async function getSystemSettings() {
   const smsDefaultCountry = rawDefaultCountry && COUNTRY_CODE_RE.test(rawDefaultCountry) ? rawDefaultCountry : DEFAULT_SYSTEM_SETTINGS.smsDefaultCountry;
   const rawAfroSender = values.get("smsAfroSenderName");
   const smsAfroSenderName = rawAfroSender && AFRO_SENDER_RE.test(rawAfroSender) ? rawAfroSender : null;
+  // ── Phase 8 escalation + bulk-scan settings ──
+  const lateWarningThreshold = normalizedInt(values.get("lateWarningThreshold"), DEFAULT_SYSTEM_SETTINGS.lateWarningThreshold, 1, 60);
+  const absenceWarningThreshold = normalizedInt(values.get("absenceWarningThreshold"), DEFAULT_SYSTEM_SETTINGS.absenceWarningThreshold, 1, 60);
+  // Urgent must sit strictly above the warning threshold to mean anything.
+  const absenceUrgentThreshold = Math.max(
+    normalizedInt(values.get("absenceUrgentThreshold"), DEFAULT_SYSTEM_SETTINGS.absenceUrgentThreshold, 2, 90),
+    absenceWarningThreshold + 1,
+  );
+  const rollingWindowDays = normalizedInt(values.get("rollingWindowDays"), DEFAULT_SYSTEM_SETTINGS.rollingWindowDays, 7, 120);
+  const escalationCooldownDays = normalizedInt(values.get("escalationCooldownDays"), DEFAULT_SYSTEM_SETTINGS.escalationCooldownDays, 1, 60);
+  const improvementStreakDays = normalizedInt(values.get("improvementStreakDays"), DEFAULT_SYSTEM_SETTINGS.improvementStreakDays, 2, 30);
+  const weeklyDigestEnabled = values.get("weeklyDigestEnabled") === "true";
+  const weeklyDigestDay = normalizedInt(values.get("weeklyDigestDay"), DEFAULT_SYSTEM_SETTINGS.weeklyDigestDay, 0, 6);
+  const bulkMinConsecutiveFrames = normalizedInt(values.get("bulkMinConsecutiveFrames"), DEFAULT_SYSTEM_SETTINGS.bulkMinConsecutiveFrames, 1, 5);
+  const bulkOverlapIouLimit = normalizedPct(values.get("bulkOverlapIouLimit"), DEFAULT_SYSTEM_SETTINGS.bulkOverlapIouLimit, 0.3, 0.95);
   const latestUpdate = rows.reduce<Date | null>(
     (latest, row) => (!latest || row.updatedAt > latest ? row.updatedAt : latest),
     null,
@@ -117,6 +163,16 @@ export async function getSystemSettings() {
     smsFromNumber,
     smsDefaultCountry,
     smsAfroSenderName,
+    lateWarningThreshold,
+    absenceWarningThreshold,
+    absenceUrgentThreshold,
+    rollingWindowDays,
+    escalationCooldownDays,
+    improvementStreakDays,
+    weeklyDigestEnabled,
+    weeklyDigestDay,
+    bulkMinConsecutiveFrames,
+    bulkOverlapIouLimit,
     updatedAt: latestUpdate?.toISOString() ?? null,
   };
 }

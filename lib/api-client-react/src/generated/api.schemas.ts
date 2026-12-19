@@ -31,6 +31,19 @@ export interface LoginResponse {
   admin: Admin;
 }
 
+/**
+ * Phase 8 — only populated for grades 11/12 (natural/social)
+ * @nullable
+ */
+export type StudentStream =
+  | (typeof StudentStream)[keyof typeof StudentStream]
+  | null;
+
+export const StudentStream = {
+  natural: "natural",
+  social: "social",
+} as const;
+
 export interface Student {
   id: number;
   name: string;
@@ -44,9 +57,31 @@ export interface Student {
   photoUrl: string | null;
   /** @nullable */
   qrCode: string | null;
+  /**
+   * Phase 8 — only populated for grades 11/12 (natural/social)
+   * @nullable
+   */
+  stream?: StudentStream;
+  /** Phase 8 — admin override; the escalation engine never touches paused students */
+  escalationPaused?: boolean;
+  /** Phase 8 — opt-in weekly attendance summary SMS for the parent */
+  weeklyDigest?: boolean;
   hasFaceEncoding: boolean;
   createdAt: string;
 }
+
+/**
+ * Only legal for grades 11/12; a stream on a grade 9/10 row is rejected
+ * @nullable
+ */
+export type CreateStudentBodyStream =
+  | (typeof CreateStudentBodyStream)[keyof typeof CreateStudentBodyStream]
+  | null;
+
+export const CreateStudentBodyStream = {
+  natural: "natural",
+  social: "social",
+} as const;
 
 export interface CreateStudentBody {
   name: string;
@@ -56,7 +91,25 @@ export interface CreateStudentBody {
   parentPhone: string;
   /** @nullable */
   photoUrl?: string | null;
+  /**
+   * Only legal for grades 11/12; a stream on a grade 9/10 row is rejected
+   * @nullable
+   */
+  stream?: CreateStudentBodyStream;
 }
+
+/**
+ * Only legal for grades 11/12; auto-derived from the classroom when omitted
+ * @nullable
+ */
+export type UpdateStudentBodyStream =
+  | (typeof UpdateStudentBodyStream)[keyof typeof UpdateStudentBodyStream]
+  | null;
+
+export const UpdateStudentBodyStream = {
+  natural: "natural",
+  social: "social",
+} as const;
 
 export interface UpdateStudentBody {
   name?: string;
@@ -65,7 +118,40 @@ export interface UpdateStudentBody {
   parentPhone?: string;
   /** @nullable */
   photoUrl?: string | null;
+  /**
+   * Only legal for grades 11/12; auto-derived from the classroom when omitted
+   * @nullable
+   */
+  stream?: UpdateStudentBodyStream;
 }
+
+/**
+ * Phase 8 — structured secondary section grade; null = legacy free-form room
+ * @nullable
+ */
+export type ClassroomGrade =
+  | (typeof ClassroomGrade)[keyof typeof ClassroomGrade]
+  | null;
+
+export const ClassroomGrade = {
+  NUMBER_9: 9,
+  NUMBER_10: 10,
+  NUMBER_11: 11,
+  NUMBER_12: 12,
+} as const;
+
+/**
+ * Phase 8 — only for grades 11/12; sections are distinct per stream
+ * @nullable
+ */
+export type ClassroomStream =
+  | (typeof ClassroomStream)[keyof typeof ClassroomStream]
+  | null;
+
+export const ClassroomStream = {
+  natural: "natural",
+  social: "social",
+} as const;
 
 export interface Classroom {
   id: number;
@@ -74,9 +160,51 @@ export interface Classroom {
   description: string | null;
   /** @nullable */
   teacherName: string | null;
+  /**
+   * Phase 8 — structured secondary section grade; null = legacy free-form room
+   * @nullable
+   */
+  grade?: ClassroomGrade;
+  /**
+   * Phase 8 — section letter A–Q excluding F
+   * @nullable
+   */
+  section?: string | null;
+  /**
+   * Phase 8 — only for grades 11/12; sections are distinct per stream
+   * @nullable
+   */
+  stream?: ClassroomStream;
   studentCount: number;
   createdAt: string;
 }
+
+/**
+ * @nullable
+ */
+export type CreateClassroomBodyGrade =
+  | (typeof CreateClassroomBodyGrade)[keyof typeof CreateClassroomBodyGrade]
+  | null;
+
+export const CreateClassroomBodyGrade = {
+  NUMBER_9: 9,
+  NUMBER_10: 10,
+  NUMBER_11: 11,
+  NUMBER_12: 12,
+} as const;
+
+/**
+ * Only legal when grade is 11 or 12
+ * @nullable
+ */
+export type CreateClassroomBodyStream =
+  | (typeof CreateClassroomBodyStream)[keyof typeof CreateClassroomBodyStream]
+  | null;
+
+export const CreateClassroomBodyStream = {
+  natural: "natural",
+  social: "social",
+} as const;
 
 export interface CreateClassroomBody {
   name: string;
@@ -84,6 +212,18 @@ export interface CreateClassroomBody {
   description?: string | null;
   /** @nullable */
   teacherName?: string | null;
+  /** @nullable */
+  grade?: CreateClassroomBodyGrade;
+  /**
+   * Letter A–Q excluding F
+   * @nullable
+   */
+  section?: string | null;
+  /**
+   * Only legal when grade is 11 or 12
+   * @nullable
+   */
+  stream?: CreateClassroomBodyStream;
 }
 
 export interface UpdateClassroomBody {
@@ -448,6 +588,13 @@ export interface JobCompletionInput {
 
 export interface DescriptorFrame {
   descriptors: FaceDescriptor[];
+  /** Phase 8 — detector face rects [x, y, w, h] aligned with descriptors (null when unavailable); enables spatial overlap dedup */
+  boxes?: (number[] | null)[];
+  /**
+   * Phase 8 — average frame brightness 0-255 (lighting resilience telemetry)
+   * @nullable
+   */
+  brightness?: number | null;
 }
 
 export interface BulkMatchInput {
@@ -555,6 +702,52 @@ export interface SystemSettings {
    */
   reviewRetentionDays: number;
   fanMode: SystemSettingsFanMode;
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  lateWarningThreshold?: number;
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  absenceWarningThreshold?: number;
+  /**
+   * @minimum 2
+   * @maximum 90
+   */
+  absenceUrgentThreshold?: number;
+  /**
+   * @minimum 7
+   * @maximum 120
+   */
+  rollingWindowDays?: number;
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  escalationCooldownDays?: number;
+  /**
+   * @minimum 2
+   * @maximum 30
+   */
+  improvementStreakDays?: number;
+  weeklyDigestEnabled?: boolean;
+  /**
+   * @minimum 0
+   * @maximum 6
+   */
+  weeklyDigestDay?: number;
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  bulkMinConsecutiveFrames?: number;
+  /**
+   * @minimum 0.3
+   * @maximum 0.95
+   */
+  bulkOverlapIouLimit?: number;
   /** @nullable */
   updatedAt: string | null;
 }
@@ -570,6 +763,56 @@ export interface SystemSettingsInput {
    * @maximum 365
    */
   reviewRetentionDays?: number;
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  lateWarningThreshold?: number;
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  absenceWarningThreshold?: number;
+  /**
+   * Must be higher than absenceWarningThreshold
+   * @minimum 2
+   * @maximum 90
+   */
+  absenceUrgentThreshold?: number;
+  /**
+   * @minimum 7
+   * @maximum 120
+   */
+  rollingWindowDays?: number;
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  escalationCooldownDays?: number;
+  /**
+   * @minimum 2
+   * @maximum 30
+   */
+  improvementStreakDays?: number;
+  weeklyDigestEnabled?: boolean;
+  /**
+   * 0 = Sunday … 6 = Saturday
+   * @minimum 0
+   * @maximum 6
+   */
+  weeklyDigestDay?: number;
+  /**
+   * Consecutive frames required before a bulk face match auto-commits
+   * @minimum 1
+   * @maximum 5
+   */
+  bulkMinConsecutiveFrames?: number;
+  /**
+   * Faces whose boxes overlap (IoU) above this are contested, never auto-committed
+   * @minimum 0.3
+   * @maximum 0.95
+   */
+  bulkOverlapIouLimit?: number;
 }
 
 export type FanOverrideInputMode =
@@ -656,6 +899,150 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
+/**
+ * Rolling-window counts at the moment the tier fired
+ */
+export interface EscalationCounts {
+  absenceCount: number;
+  lateCount: number;
+  windowDays: number;
+  /** 0-100 */
+  attendanceRate: number;
+}
+
+/**
+ * @nullable
+ */
+export type EscalationCaseStream =
+  | (typeof EscalationCaseStream)[keyof typeof EscalationCaseStream]
+  | null;
+
+export const EscalationCaseStream = {
+  natural: "natural",
+  social: "social",
+} as const;
+
+export type EscalationCaseTier =
+  (typeof EscalationCaseTier)[keyof typeof EscalationCaseTier];
+
+export const EscalationCaseTier = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+  NUMBER_3: 3,
+} as const;
+
+export type EscalationCaseStatus =
+  (typeof EscalationCaseStatus)[keyof typeof EscalationCaseStatus];
+
+export const EscalationCaseStatus = {
+  active: "active",
+  resolved: "resolved",
+  suppressed: "suppressed",
+} as const;
+
+export interface EscalationCase {
+  id: number;
+  studentId: number;
+  studentName: string;
+  studentRef: string;
+  parentPhone: string;
+  /** @nullable */
+  classroomId: number | null;
+  /** @nullable */
+  classroomName: string | null;
+  /** @nullable */
+  grade: number | null;
+  /** @nullable */
+  stream: EscalationCaseStream;
+  escalationPaused: boolean;
+  /** @nullable */
+  escalationPauseReason?: string | null;
+  weeklyDigest: boolean;
+  tier: EscalationCaseTier;
+  triggerDate: string;
+  daysOpen: number;
+  countsAtTrigger: EscalationCounts;
+  status: EscalationCaseStatus;
+  /** @nullable */
+  parentReply?: string | null;
+  /** @nullable */
+  parentRepliedAt?: string | null;
+  /** @nullable */
+  smsStatus?: string | null;
+  /** @nullable */
+  smsSentAt?: string | null;
+  /** @nullable */
+  resolvedByName?: string | null;
+  /** @nullable */
+  resolvedAt?: string | null;
+}
+
+export interface EscalationSummary {
+  tier1: number;
+  tier2: number;
+  tier3: number;
+  parentReplied: number;
+  paused: number;
+  resolvedThisWeek: number;
+}
+
+export interface EscalationRunInput {
+  /** Bypass the once-per-day guard (manual demo trigger) */
+  force?: boolean;
+}
+
+export interface EscalationRunResult {
+  evaluated: number;
+  tier1Fired: number;
+  tier2Fired: number;
+  tier3Fired: number;
+  improvementSent: number;
+  digestSent: number;
+  skippedPaused: number;
+  skippedCooldown: number;
+  /** @nullable */
+  skippedReason?: string | null;
+}
+
+export interface ResolveEscalationBody {
+  /** @maxLength 500 */
+  note?: string;
+}
+
+export interface EscalationPauseBody {
+  /**
+   * Required — logged to the audit trail
+   * @minLength 3
+   * @maxLength 500
+   */
+  reason: string;
+}
+
+export interface ScanQualityDevice {
+  deviceId: string;
+  batches: number;
+  frames: number;
+  detected: number;
+  committed: number;
+  reviewQueued: number;
+  skipped: number;
+  overlapSuppressed: number;
+  /** @nullable */
+  avgBrightness?: number | null;
+  /** @nullable */
+  lowLightShare?: number | null;
+  /** @nullable */
+  commitRate?: number | null;
+  /** @nullable */
+  lastBatchAt?: string | null;
+}
+
+export interface ScanQualityReport {
+  days: number;
+  devices: ScanQualityDevice[];
+  totalBatches: number;
+}
+
 export type ListStudentsParams = {
   /**
    * @nullable
@@ -730,4 +1117,70 @@ export type ListAuditLogsParams = {
    * @maximum 200
    */
   limit?: number;
+};
+
+export type ListEscalationsParams = {
+  /**
+   * @nullable
+   */
+  tier?: ListEscalationsTier;
+  status?: ListEscalationsStatus;
+  sort?: ListEscalationsSort;
+};
+
+export type ListEscalationsTier =
+  | (typeof ListEscalationsTier)[keyof typeof ListEscalationsTier]
+  | null;
+
+export const ListEscalationsTier = {
+  NUMBER_1: 1,
+  NUMBER_2: 2,
+  NUMBER_3: 3,
+} as const;
+
+export type ListEscalationsStatus =
+  (typeof ListEscalationsStatus)[keyof typeof ListEscalationsStatus];
+
+export const ListEscalationsStatus = {
+  active: "active",
+  resolved: "resolved",
+  suppressed: "suppressed",
+} as const;
+
+export type ListEscalationsSort =
+  (typeof ListEscalationsSort)[keyof typeof ListEscalationsSort];
+
+export const ListEscalationsSort = {
+  tier_desc: "tier_desc",
+  tier_asc: "tier_asc",
+  recent: "recent",
+  oldest: "oldest",
+  name: "name",
+} as const;
+
+export type ResolveEscalation200 = {
+  ok?: boolean;
+  id?: number;
+  status?: string;
+};
+
+export type PauseStudentEscalation200 = {
+  ok?: boolean;
+  studentId?: number;
+  escalationPaused?: boolean;
+  reason?: string;
+};
+
+export type ResumeStudentEscalation200 = {
+  ok?: boolean;
+  studentId?: number;
+  escalationPaused?: boolean;
+};
+
+export type GetScanQualityParams = {
+  /**
+   * @minimum 7
+   * @maximum 120
+   */
+  days?: number;
 };

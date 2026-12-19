@@ -40,10 +40,18 @@ type Student = {
   parentPhone: string;
   classroomId?: number | null;
   classroomName?: string | null;
+  stream?: string | null;
+  escalationPaused?: boolean;
   hasFaceEncoding?: boolean;
   hasActiveQr?: boolean;
   qrCode?: string | null;
 };
+
+// Phase 8: classroom info the forms need — grade drives the Stream dropdown
+type ClassroomLite = { id: number; name: string; grade?: number | null; stream?: string | null };
+
+// Section letters per the school spec: A–Q excluding F
+const SECTION_LETTERS = ["A", "B", "C", "D", "E", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q"];
 
 const BASE = import.meta.env.BASE_URL ?? "/";
 function apiFetch(path: string, opts?: RequestInit) {
@@ -241,7 +249,7 @@ function StudentFormDialog({
   student, classrooms, onClose, onSaved,
 }: {
   student?: Student;
-  classrooms: { id: number; name: string }[];
+  classrooms: ClassroomLite[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -252,18 +260,35 @@ function StudentFormDialog({
   const [studentId, setStudentId] = useState(student?.studentId ?? "");
   const [parentPhone, setParentPhone] = useState(student?.parentPhone ?? "");
   const [classroomId, setClassroomId] = useState(student?.classroomId?.toString() ?? "none");
+  const [stream, setStream] = useState(student?.stream ?? "");
+
+  // Phase 8: stream only exists for grades 11/12 — hidden entirely for 9/10.
+  const selectedClassroom = classrooms.find((c) => c.id.toString() === classroomId);
+  const isStreamGrade = selectedClassroom?.grade != null && selectedClassroom.grade >= 11;
+
+  // When the classroom itself carries a stream ("11-Natural-A"), preselect it.
+  const onClassroomChange = (value: string) => {
+    setClassroomId(value);
+    const cls = classrooms.find((c) => c.id.toString() === value);
+    setStream(cls?.stream ?? "");
+  };
 
   const createStudent = useCreateStudent();
   const updateStudent = useUpdateStudent();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isStreamGrade && !stream) {
+      toast({ title: "Stream required", description: "Grades 11 and 12 must have a stream (Natural or Social).", variant: "destructive" });
+      return;
+    }
     const payload = {
       name,
       studentId,
       parentPhone,
       classroomId: classroomId && classroomId !== "none" ? Number(classroomId) : undefined,
-    };
+      ...(isStreamGrade ? { stream: stream as "natural" | "social" } : {}),
+    } as unknown as Parameters<typeof createStudent.mutate>[0]["data"];
     if (isEdit && student) {
       updateStudent.mutate(
         { id: student.id, data: payload },
@@ -306,7 +331,7 @@ function StudentFormDialog({
           </div>
           <div className="space-y-2">
             <Label>Classroom Assignment</Label>
-            <Select value={classroomId} onValueChange={setClassroomId}>
+            <Select value={classroomId} onValueChange={onClassroomChange}>
               <SelectTrigger><SelectValue placeholder="Select classroom (optional)" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none">No Classroom</SelectItem>
@@ -314,6 +339,19 @@ function StudentFormDialog({
               </SelectContent>
             </Select>
           </div>
+          {isStreamGrade && (
+            <div className="space-y-2">
+              <Label>Stream <span className="text-red-400">*</span></Label>
+              <Select value={stream} onValueChange={setStream} required>
+                <SelectTrigger><SelectValue placeholder="Natural or Social" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="natural">Natural</SelectItem>
+                  <SelectItem value="social">Social</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-[10px] text-foreground/35">Grades 11–12 only — natural and social classes are separate student populations.</p>
+            </div>
+          )}
           <div className="pt-2 flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
             <Button type="submit" disabled={isPending}>
@@ -376,6 +414,45 @@ function StudentDetailDrawer({
     }
   };
 
+  // ── Phase 8: escalation pause override (reason required, audited) ──
+  const [pauseReason, setPauseReason] = useState("");
+  const [showPauseBox, setShowPauseBox] = useState(false);
+  const paused = summary?.student.escalationPaused ?? false;
+
+  const togglePause = async () => {
+    if (!paused) {
+      if (pauseReason.trim().length < 3) {
+        toast({ title: "Reason required", description: "Document why escalation is paused (e.g. medical absence).", variant: "destructive" });
+        return;
+      }
+      setBusy(true);
+      try {
+        await api.pauseStudentEscalation(student.id, pauseReason.trim());
+        toast({ title: "Escalation paused", description: "The engine will not message this parent until resumed." });
+        setShowPauseBox(false);
+        setPauseReason("");
+        void refetch();
+        onChanged();
+      } catch (e: any) {
+        toast({ title: "Pause failed", description: e.message, variant: "destructive" });
+      } finally {
+        setBusy(false);
+      }
+    } else {
+      setBusy(true);
+      try {
+        await api.resumeStudentEscalation(student.id);
+        toast({ title: "Escalation resumed" });
+        void refetch();
+        onChanged();
+      } catch (e: any) {
+        toast({ title: "Resume failed", description: e.message, variant: "destructive" });
+      } finally {
+        setBusy(false);
+      }
+    }
+  };
+
   const trend = summary?.confidenceTrend ?? [];
   const sparkPoints = trend.map((t, i) => `${(i / Math.max(1, trend.length - 1)) * 100},${34 - t.confidence * 30}`).join(" ");
 
@@ -405,7 +482,10 @@ function StudentDetailDrawer({
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground/85 truncate">{student.name}</p>
-              <p className="text-[10px] text-foreground/35 font-mono">{student.studentId} — {student.classroomName ?? "no classroom"}</p>
+              <p className="text-[10px] text-foreground/35 font-mono">
+                {student.studentId} — {student.classroomName ?? "no classroom"}
+                {student.stream ? ` — ${student.stream === "natural" ? "Natural" : "Social"}` : ""}
+              </p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 rounded-lg text-foreground/40 hover:text-foreground/80 hover:bg-purple-500/10">
@@ -422,6 +502,68 @@ function StudentDetailDrawer({
             </>
           ) : (
             <>
+              {/* ── Phase 8: escalation status + pause override ── */}
+              <GlowCard accent variant="gradient" className="p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <Ban size={14} className={paused ? "text-amber-400" : "text-foreground/40"} />
+                    <span className="text-xs font-semibold text-foreground/60">Chronic attendance escalation</span>
+                  </div>
+                  {summary.escalation ? (
+                    <span className={`st-badge st-badge-${summary.escalation.tier === 3 ? "red" : summary.escalation.tier === 2 ? "amber" : "slate"}`}>
+                      Tier {summary.escalation.tier} — {summary.escalation.status}
+                    </span>
+                  ) : (
+                    <span className="st-badge st-badge-slate">none</span>
+                  )}
+                </div>
+                {summary.escalation ? (
+                  <div className="space-y-2 text-[11px] text-foreground/45">
+                    <p>
+                      Last trigger {format(new Date(summary.escalation.triggerDate), "MMM d, yyyy")} — {summary.escalation.totalEscalations} total
+                      {summary.escalation.countsAtTrigger?.absenceCount != null && (
+                        <> — {summary.escalation.countsAtTrigger.absenceCount} absences at trigger</>
+                      )}
+                    </p>
+                    {summary.escalation.parentReply && (
+                      <p className="flex items-start gap-1.5 text-emerald-300/80">
+                        <MessageSquare size={11} className="mt-0.5 shrink-0" />
+                        Parent replied: “{summary.escalation.parentReply}”
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-foreground/35">No escalation episodes. The daily engine watches rolling absence/late counts.</p>
+                )}
+                {paused && summary.student.escalationPauseReason && (
+                  <p className="mt-2 text-[11px] text-amber-300/80">Paused: {summary.student.escalationPauseReason}</p>
+                )}
+                {!paused ? (
+                  showPauseBox ? (
+                    <div className="mt-3 space-y-2">
+                      <Input
+                        value={pauseReason}
+                        onChange={(e) => setPauseReason(e.target.value)}
+                        placeholder="Reason (required) — e.g. documented medical absence"
+                        className="h-8 text-xs"
+                      />
+                      <div className="flex gap-2">
+                        <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => { setShowPauseBox(false); setPauseReason(""); }}>Cancel</Button>
+                        <Button size="sm" className="h-7 text-[11px]" disabled={busy || pauseReason.trim().length < 3} onClick={togglePause}>Confirm pause</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button className="st-badge st-badge-slate mt-3" onClick={() => setShowPauseBox(true)}>
+                      <Ban size={11} /> Pause escalation for this student
+                    </button>
+                  )
+                ) : (
+                  <button className="st-badge st-badge-green mt-3" disabled={busy} onClick={togglePause}>
+                    <CheckCircle2 size={11} /> Resume escalation
+                  </button>
+                )}
+              </GlowCard>
+
               {/* ── Streaks + stats ── */}
               <div className="grid grid-cols-4 gap-2">
                 <GlowCard variant="gradient" className="gx-stat p-3 text-center">
@@ -601,7 +743,7 @@ function StudentDetailDrawer({
 // Bulk Enrollment Wizard
 // ─────────────────────────────────────────────────────────────
 function BulkEnrollWizard({ classrooms, onClose, onDone }: {
-  classrooms: { id: number; name: string }[];
+  classrooms: ClassroomLite[];
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -615,17 +757,29 @@ function BulkEnrollWizard({ classrooms, onClose, onDone }: {
   const [result, setResult] = useState<{ created: number[]; updated: number[]; failed: Array<{ studentId: string; reason: string }>; qrIssued: number } | null>(null);
 
   const parsedRows = useMemo(() => {
-    // CSV: name,student_id,parent_phone,classroom (optional)
+    // CSV: name,student_id,parent_phone,classroom(optional),stream(optional — grades 11/12 only)
     const lines = csvText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    const rows: Array<{ name: string; studentId: string; parentPhone: string; classroomName?: string }> = [];
+    const rows: Array<{ name: string; studentId: string; parentPhone: string; classroomName?: string; stream?: string; error?: string }> = [];
     for (const line of lines) {
       const parts = line.split(/[,;\t]/).map((p) => p.trim().replace(/^"|"$/g, ""));
       if (parts.length >= 3 && parts[0].toLowerCase() !== "name") {
-        rows.push({ name: parts[0], studentId: parts[1], parentPhone: parts[2], classroomName: parts[3] });
+        const streamRaw = parts[4]?.toLowerCase();
+        const classroomName = parts[3];
+        let error: string | undefined;
+        if (streamRaw && streamRaw !== "natural" && streamRaw !== "social") {
+          error = `stream must be "natural" or "social" (got "${parts[4]}")`;
+        } else if (streamRaw && classroomName) {
+          // Catch the copy-paste mistake early: a stream on a grade 9/10 row.
+          const cls = classrooms.find((c) => c.name.toLowerCase() === classroomName.toLowerCase());
+          if (cls?.grade != null && cls.grade <= 10) {
+            error = `"${classroomName}" is grade ${cls.grade} — streams apply only to grades 11-12`;
+          }
+        }
+        rows.push({ name: parts[0], studentId: parts[1], parentPhone: parts[2], classroomName, stream: streamRaw || undefined, error });
       }
     }
     return rows;
-  }, [csvText]);
+  }, [csvText, classrooms]);
 
   const matched = useMemo(() => {
     // photo filename (without ext) matched to studentId or name
@@ -644,13 +798,17 @@ function BulkEnrollWizard({ classrooms, onClose, onDone }: {
     setProgress({ total, done: 0, faces: 0 });
 
     for (const { row, photo } of matched) {
+      // Auto-derive stream from the classroom when the CSV doesn't carry one
+      const cls = row.classroomName
+        ? classrooms.find((c) => c.name.toLowerCase() === row.classroomName?.toLowerCase())
+        : undefined;
+      const stream = (row.stream as "natural" | "social" | undefined) ?? (cls && cls.grade != null && cls.grade >= 11 ? (cls.stream as "natural" | "social" | undefined) : undefined);
       const entry: Record<string, unknown> = {
         name: row.name,
         studentId: row.studentId,
         parentPhone: row.parentPhone,
-        classroomId: classroomId !== "none" ? Number(classroomId) : row.classroomName
-          ? classrooms.find((c) => c.name.toLowerCase() === row.classroomName?.toLowerCase())?.id ?? null
-          : null,
+        classroomId: classroomId !== "none" ? Number(classroomId) : cls?.id ?? null,
+        stream: stream ?? null,
         faceDescriptor: null,
         photoDataUrl: null,
       };
@@ -701,7 +859,7 @@ function BulkEnrollWizard({ classrooms, onClose, onDone }: {
         {step === "input" && (
           <div className="space-y-4 pt-2">
             <div className="rounded-xl p-3 bg-purple-500/5 border border-purple-500/15 text-xs text-foreground/50 space-y-1">
-              <p className="flex items-center gap-1.5 text-purple-300"><FileSpreadsheet size={12} /> CSV format: <code>name, student_id, parent_phone, classroom(optional)</code> — one student per line.</p>
+              <p className="flex items-center gap-1.5 text-purple-300"><FileSpreadsheet size={12} /> CSV format: <code>name, student_id, parent_phone, classroom(optional), stream(optional)</code> — one student per line. Stream = <code>natural</code>/<code>social</code>, grades 11–12 only; a stream on a grade 9/10 row is rejected.</p>
               <p className="flex items-center gap-1.5 text-cyan-300"><Scan size={12} /> Photos: filenames are auto-matched to <code>student_id</code> or <code>name</code>. Face descriptors are extracted in-browser by AI.</p>
             </div>
 
@@ -709,7 +867,7 @@ function BulkEnrollWizard({ classrooms, onClose, onDone }: {
               value={csvText}
               onChange={(e) => setCsvText(e.target.value)}
               rows={6}
-              placeholder={"Abebe Girma, STU-001, +251911000001, Grade 4A\nSara Tesfaye, STU-002, +251911000002, Grade 4A"}
+              placeholder={"Abebe Girma, STU-001, +251911000001, Grade 4A\nSara Tesfaye, STU-002, +251911000002, 11-Natural-A, natural"}
               className="w-full bg-muted border border-purple-500/15 rounded-lg p-3 text-xs font-mono text-foreground/80 focus:outline-none focus:border-purple-500/45"
             />
 
@@ -755,11 +913,17 @@ function BulkEnrollWizard({ classrooms, onClose, onDone }: {
                 <p className="text-foreground/60 mb-2">
                   <Users size={12} className="inline mr-1 text-purple-400" />
                   {parsedRows.length} students parsed — <span className="text-cyan-300">{matched.filter((m) => m.photo).length} photos matched</span>
+                  {parsedRows.some((r) => r.error) && (
+                    <span className="text-red-400"> — {parsedRows.filter((r) => r.error).length} row(s) with errors</span>
+                  )}
                 </p>
                 <div className="max-h-24 overflow-y-auto space-y-0.5">
                   {matched.slice(0, 12).map((m, i) => (
-                    <div key={i} className="flex items-center justify-between text-[11px] text-foreground/40">
-                      <span>{m.row.name} <span className="font-mono text-foreground/25">({m.row.studentId})</span></span>
+                    <div key={i} className="flex items-center justify-between text-[11px]">
+                      <span className={m.row.error ? "text-red-400" : "text-foreground/40"}>
+                        {m.row.name} <span className="font-mono text-foreground/25">({m.row.studentId})</span>
+                        {m.row.error && <span className="ml-1">— {m.row.error}</span>}
+                      </span>
                       {m.photo ? <span className="text-emerald-400/70 flex items-center gap-1"><CheckCircle2 size={10} /> photo</span> : <span className="text-foreground/20">no photo</span>}
                     </div>
                   ))}
@@ -769,7 +933,7 @@ function BulkEnrollWizard({ classrooms, onClose, onDone }: {
 
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={onClose}>Cancel</Button>
-              <Button onClick={run} disabled={!parsedRows.length}>
+              <Button onClick={run} disabled={!parsedRows.length || parsedRows.some((r) => r.error)}>
                 <Sparkles className="w-4 h-4 mr-2" /> Enroll {parsedRows.length} students
               </Button>
             </div>
@@ -1029,7 +1193,24 @@ export default function StudentsPage() {
                             </div>
                           </TableCell>
                           <TableCell className="font-mono text-xs text-foreground/40">{s.studentId}</TableCell>
-                          <TableCell className="text-sm text-foreground/60">{s.classroomName || <span className="italic text-foreground/25">Unassigned</span>}</TableCell>
+                          <TableCell className="text-sm text-foreground/60">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {s.classroomName || <span className="italic text-foreground/25">Unassigned</span>}
+                              {s.stream && (
+                                <span
+                                  className="st-badge st-badge-cyan"
+                                  title="Stream — grades 11/12 only"
+                                >
+                                  {s.stream === "natural" ? "Natural" : "Social"}
+                                </span>
+                              )}
+                              {s.escalationPaused && (
+                                <span className="st-badge st-badge-amber" title="Escalation paused — engine will not message this parent">
+                                  <Ban className="w-2.5 h-2.5" /> paused
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
                           <TableCell className="text-sm text-foreground/40 font-mono">{s.parentPhone}</TableCell>
                           <TableCell onClick={(e) => e.stopPropagation()}>
                             <div className="flex flex-wrap gap-1">

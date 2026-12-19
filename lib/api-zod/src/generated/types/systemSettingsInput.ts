@@ -17,4 +17,54 @@ export interface SystemSettingsInput {
    * @maximum 365
    */
   reviewRetentionDays?: number;
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  lateWarningThreshold?: number;
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  absenceWarningThreshold?: number;
+  /**
+   * Must be higher than absenceWarningThreshold
+   * @minimum 2
+   * @maximum 90
+   */
+  absenceUrgentThreshold?: number;
+  /**
+   * @minimum 7
+   * @maximum 120
+   */
+  rollingWindowDays?: number;
+  /**
+   * @minimum 1
+   * @maximum 60
+   */
+  escalationCooldownDays?: number;
+  /**
+   * @minimum 2
+   * @maximum 30
+   */
+  improvementStreakDays?: number;
+  weeklyDigestEnabled?: boolean;
+  /**
+   * 0 = Sunday … 6 = Saturday
+   * @minimum 0
+   * @maximum 6
+   */
+  weeklyDigestDay?: number;
+  /**
+   * Consecutive frames required before a bulk face match auto-commits
+   * @minimum 1
+   * @maximum 5
+   */
+  bulkMinConsecutiveFrames?: number;
+  /**
+   * Faces whose boxes overlap (IoU) above this are contested, never auto-committed
+   * @minimum 0.3
+   * @maximum 0.95
+   */
+  bulkOverlapIouLimit?: number;
 }

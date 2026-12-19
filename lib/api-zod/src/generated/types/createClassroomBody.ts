@@ -5,6 +5,8 @@
  * AttendX intelligent attendance and Pi operations API
  * OpenAPI spec version: 0.1.0
  */
+import type { CreateClassroomBodyGrade } from "./createClassroomBodyGrade";
+import type { CreateClassroomBodyStream } from "./createClassroomBodyStream";
 
 export interface CreateClassroomBody {
   name: string;
@@ -12,4 +14,16 @@ export interface CreateClassroomBody {
   description?: string | null;
   /** @nullable */
   teacherName?: string | null;
+  /** @nullable */
+  grade?: CreateClassroomBodyGrade;
+  /**
+   * Letter A–Q excluding F
+   * @nullable
+   */
+  section?: string | null;
+  /**
+   * Only legal when grade is 11 or 12
+   * @nullable
+   */
+  stream?: CreateClassroomBodyStream;
 }
