@@ -779,13 +779,13 @@ export default function AttendancePage() {
                 work. Prominent 44px touch targets, impossible to miss. */}
             <button
               type="button"
-              onClick={() => navigate("/operations")}
+              onClick={() => navigate("/camera-node")}
               className="group flex items-center gap-2 min-h-11 px-4 rounded-xl bg-gradient-to-r from-purple-500/30 to-fuchsia-500/20 border border-purple-400/40 text-purple-100 text-sm font-semibold hover:from-purple-500/45 hover:to-fuchsia-500/30 hover:border-purple-300/60 transition-all shadow-lg shadow-purple-500/10 shrink-0"
-              title="Open Camera Network — see every paired gate/phone camera"
+              title="Switch to the phone/gate camera node"
             >
               <Smartphone size={16} className="group-hover:scale-110 transition-transform" aria-hidden="true" />
-              Camera Network
-              <span className="text-[9px] font-mono uppercase tracking-wider text-purple-300/80 border border-purple-300/30 rounded px-1.5 py-0.5">gates</span>
+              Camera Node
+              <span className="text-[9px] font-mono uppercase tracking-wider text-purple-300/80 border border-purple-300/30 rounded px-1.5 py-0.5">gate cam</span>
             </button>
             <button
               type="button"
