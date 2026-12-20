@@ -656,6 +656,7 @@ export default function CameraNodePage() {
     nextToken: string;
     device: DeviceIdentityPayload;
     targetQuality: TargetQuality | null;
+    calendar?: CalendarHint;
   }) => {
     tokenRef.current = res.nextToken;
     setStoredToken(res.nextToken);
@@ -716,7 +717,7 @@ export default function CameraNodePage() {
       clearStoredIdentity();
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         setPairingError(
-          `Token rejected by the server${err.bodyMessage ? ` (${err.bodyMessage})` : ""}. Almost always this means a NEWER code replaced it — every Connect / Fresh token click instantly retires all older codes. Open Operations → Camera Network, and use the code currently shown in the pairing dialog (or scan its QR).`,
+          `Token rejected by the server${err.bodyMessage ? ` (${err.bodyMessage})` : ""}. The code expired (codes last 15 minutes), was already consumed, or was revoked. Open Operations → Camera Network, press Fresh token, and scan the QR currently shown in the pairing dialog — recent codes stay valid until they expire, so scanning a slightly older one is safe.`,
         );
       } else if (err instanceof ApiError && err.isNetworkError) {
         setPairingError("Network unreachable — check Wi-Fi and retry.");
@@ -781,7 +782,11 @@ export default function CameraNodePage() {
       pairingScannerRef.current = scanner;
       scanner
         .start(
-          { facingMode: { ideal: "environment" } },
+          // html5-qrcode only accepts facingMode as a plain string or
+          // { exact } — passing { ideal } makes its config validator throw
+          // "'facingMode' should be string or object with exact as key"
+          // and the scanner never starts.
+          { facingMode: "environment" },
           {
             fps: 10,
             // Explicit box: undefined makes some builds scan the full frame
@@ -1405,7 +1410,8 @@ export default function CameraNodePage() {
       };
       try {
         const res = await sendHeartbeat(tokenRef.current, body);
-        // rotate the token IMMEDIATELY — the presented token dies in 60s
+        // rotate the token IMMEDIATELY — the presented token only keeps a
+        // 10-minute grace window on the server
         tokenRef.current = res.nextToken;
         setStoredToken(res.nextToken);
         deviceIdRef.current = res.deviceId;

@@ -5,7 +5,7 @@ import { db, gateDevicesTable, gatesTable, deviceUptimeDaysTable } from "@worksp
 import { z } from "zod/v4";
 import { requireAuth } from "../lib/auth";
 import { hashPiToken, requireDeviceToken, type PiAuthenticatedRequest } from "../lib/pi-auth";
-import { pairDevice, deviceOnline, recordDeviceUptime, TOKEN_LIFETIME_MS } from "../lib/devices";
+import { pairDevice, deviceOnline, recordDeviceUptime, SESSION_LIFETIME_MS, PREVIOUS_TOKEN_GRACE_MS } from "../lib/devices";
 import { loadSchoolCalendar, calendarSummary } from "../lib/school-calendar";
 import { writeAudit } from "../lib/audit";
 import { publishEvent } from "../lib/events";
@@ -298,7 +298,10 @@ router.post("/devices/heartbeat", requireDeviceToken, async (req, res): Promise<
 
   const nextToken = randomToken();
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + TOKEN_LIFETIME_MS);
+  // Session silence tolerance (7 days), NOT the 15-minute pairing window —
+  // a phone whose page froze overnight must come back to a live session
+  // instead of being forced through pairing again every morning.
+  const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS);
   const data = parsed.data;
 
   await db
@@ -318,7 +321,7 @@ router.post("/devices/heartbeat", requireDeviceToken, async (req, res): Promise<
       lastSeenAt: now,
       currentTokenHash: hashPiToken(nextToken),
       previousTokenHash: devReq.piPresentedTokenHash,
-      previousTokenValidUntil: new Date(now.getTime() + 60 * 1000),
+      previousTokenValidUntil: new Date(now.getTime() + PREVIOUS_TOKEN_GRACE_MS),
       tokenExpiresAt: expiresAt,
     })
     .where(eq(gateDevicesTable.id, deviceId));

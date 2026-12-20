@@ -8,11 +8,31 @@ import { publishEvent } from "./events";
  * Shared gate-device pairing + telemetry helpers (Phase 7).
  * ONE mechanism for Pi kiosks and phone camera nodes: short-lived token
  * shown once, stored only as a SHA-256 hash, rotated on every heartbeat
- * with a 60s grace window for the previous token.
+ * with a grace window for the previous token.
  */
 
+/**
+ * How long an UNUSED pairing QR code stays scannable. Matches the ops
+ * dialog copy ("expires in 15 minutes") — keep in sync with that UI.
+ */
 export const TOKEN_LIFETIME_MS = 15 * 60 * 1000;
-export const PREVIOUS_TOKEN_GRACE_MS = 60 * 1000;
+/**
+ * Silence tolerance of an ALREADY-PAIRED session: every successful
+ * heartbeat re-mints the session with THIS window instead of the 15-minute
+ * pairing lifetime. A phone whose page froze overnight (or over the
+ * weekend) must come back to a LIVE session, not a dead one that forces a
+ * manual re-pair every single morning. Rotation on every heartbeat still
+ * bounds the exposure of any single token value to the heartbeat interval.
+ */
+export const SESSION_LIFETIME_MS = 7 * 24 * 3600 * 1000;
+/**
+ * Grace window for the PREVIOUS token after rotation / re-pair. Covers:
+ * heartbeat races between two tabs, a deep-link pairing QR opened twice,
+ * and — most importantly for operators — the outgoing code when a fresher
+ * one is minted: pressing "Fresh token" / "Connect" must NOT instantly
+ * retire codes the phone already holds or is about to scan.
+ */
+export const PREVIOUS_TOKEN_GRACE_MS = 10 * 60 * 1000;
 /** A device is "online" while its last heartbeat is younger than this. */
 export const ONLINE_WINDOW_MS = 30_000;
 
@@ -66,6 +86,8 @@ export async function pairDevice(
         id: gateDevicesTable.id,
         assignedGateId: gateDevicesTable.assignedGateId,
         deviceType: gateDevicesTable.deviceType,
+        currentTokenHash: gateDevicesTable.currentTokenHash,
+        tokenExpiresAt: gateDevicesTable.tokenExpiresAt,
       })
       .from(gateDevicesTable)
       .where(eq(gateDevicesTable.id, deviceId))
@@ -78,6 +100,16 @@ export async function pairDevice(
     // (a Pi must never silently flip into a phone).
     const resolvedType: DeviceType =
       input.deviceType === "pi" || input.deviceType === "phone" ? input.deviceType : (existing.deviceType as DeviceType);
+    // Preserve the OUTGOING token in the previous-token slot instead of
+    // retiring it instantly. An un-used pairing QR keeps working until its
+    // own expiry (≤ 15 min), and a live streaming session gets a short
+    // grace instead of being cut off the moment the operator clicks
+    // "Connect" / "Fresh token". Without this, every re-pair click rejects
+    // the code the phone is literally holding in its camera viewfinder.
+    const outgoingValidUntil =
+      existing.currentTokenHash && existing.tokenExpiresAt
+        ? new Date(Math.min(existing.tokenExpiresAt.getTime(), Date.now() + TOKEN_LIFETIME_MS))
+        : null;
     await db
       .update(gateDevicesTable)
       .set({
@@ -87,8 +119,8 @@ export async function pairDevice(
         status: "discovered",
         assignedGateId: gateId,
         currentTokenHash: tokenHash,
-        previousTokenHash: null,
-        previousTokenValidUntil: null,
+        previousTokenHash: outgoingValidUntil ? existing.currentTokenHash : null,
+        previousTokenValidUntil: outgoingValidUntil,
         tokenExpiresAt: expiresAt,
       })
       .where(eq(gateDevicesTable.id, deviceId));

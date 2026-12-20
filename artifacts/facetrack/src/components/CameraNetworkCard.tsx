@@ -145,6 +145,10 @@ function PairDialog({
   const [deviceType, setDeviceType] = useState<"phone" | "pi">("phone");
   const [mode, setMode] = useState<"face" | "qr">("face");
   const [pairing, setPairing] = useState<DevicePairing | null>(null);
+  // Device created by THIS dialog's first successful pairing call. "Fresh
+  // token" must re-pair the SAME device instead of minting a phantom new
+  // device row on every click.
+  const [createdDeviceId, setCreatedDeviceId] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -154,6 +158,7 @@ function PairDialog({
   useEffect(() => {
     if (!open) return;
     setPairing(null);
+    setCreatedDeviceId(repairTarget?.id ?? null);
     setConfirmed(false);
     setCopied(false);
     setCopiedLink(false);
@@ -166,8 +171,13 @@ function PairDialog({
 
   const pairMutation = useMutation({
     mutationFn: async (input: PairFormInput) => {
-      if (repairTarget) {
-        return api.repairDevice(repairTarget.id, {
+      // Re-pair an existing device when we already know its id: an explicit
+      // repair target, or a device this dialog just created (Fresh token).
+      // Otherwise every Fresh token click would register ANOTHER device row
+      // in the fleet.
+      const targetId = repairTarget?.id ?? createdDeviceId;
+      if (targetId) {
+        return api.repairDevice(targetId, {
           name: input.name,
           deviceType: input.deviceType,
           // "" = the operator picked "No gate" → server unassigns. Never send
@@ -185,6 +195,10 @@ function PairDialog({
     },
     onSuccess: (result) => {
       setPairing(result);
+      setCreatedDeviceId(result.deviceId);
+      // Keep the freshly resolved gate in the form so a follow-up
+      // "Fresh token" re-pair does not silently unassign it.
+      setGateId(result.gateId ?? "none");
       setConfirmed(false);
       setCopied(false);
       toast({ title: "Pairing code ready", description: "It expires in 15 minutes and works for exactly one device." });
@@ -305,7 +319,7 @@ function PairDialog({
           <DialogTitle>{repairTarget ? `Re-pair ${repairTarget.name}` : "Pair a new camera"}</DialogTitle>
           <DialogDescription className="text-foreground/60">
             {repairTarget
-              ? "A fresh one-time code revokes the old session. The device must scan it to reconnect."
+              ? "A fresh one-time code reconnects this device — it must scan the new code within 15 minutes. The outgoing session keeps a short grace window instead of dying instantly."
               : "The code works once, for one device, and expires in 15 minutes."}
           </DialogDescription>
         </DialogHeader>
@@ -470,7 +484,7 @@ function PairDialog({
                 type="button"
                 onClick={submit}
                 disabled={pairMutation.isPending}
-                title="Issues a brand-new code — every code shown before it stops working instantly"
+                title="Issues a brand-new code for this device — older codes keep working until they expire (15 minutes)"
                 className={`${btnBase} px-3 text-xs`}
               >
                 <RefreshCw size={13} className={pairMutation.isPending ? "animate-spin" : ""} aria-hidden="true" />
@@ -478,8 +492,9 @@ function PairDialog({
               </button>
             </div>
             <p className="text-center text-[11px] leading-relaxed text-foreground/45">
-              Heads up: pressing <span className="font-semibold text-foreground/75">Fresh token</span> (or generating a
-              code again later) instantly retires every older code — the phone must use the latest one.
+              Codes stay valid for <span className="font-semibold text-foreground/75">15 minutes</span> from issue (or
+              until used). Fresh token mints a newer code for the same device without instantly killing older ones —
+              scan whichever QR you still have open.
             </p>
           </div>
         )}
