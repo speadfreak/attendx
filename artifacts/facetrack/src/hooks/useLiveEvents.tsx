@@ -48,6 +48,9 @@ const INVALIDATION_MAP: Record<string, string[][]> = {
   "device.updated": [["camera-network"], ["command-center"]],
   "device.health": [["camera-network"], ["notifications"], ["command-center"]],
   "sms.status": [["sms-logs"]],
+  "scan.metrics": [["scan-speed"]],
+  "scan.healed": [["scan-speed"], ["camera-network"], ["notifications"]],
+  "scan.drift": [["notifications"], ["camera-network"], ["command-center"]],
 };
 
 export function LiveEventsProvider({ children }: { children: ReactNode }) {

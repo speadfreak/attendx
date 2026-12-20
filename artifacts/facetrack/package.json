@@ -81,6 +81,7 @@
     "html5-qrcode": "^2.3.8",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
+    "jsqr": "^1.4.0",
     "qrcode.react": "^4.2.0",
     "web-serial-polyfill": "^1.0.15"
   }

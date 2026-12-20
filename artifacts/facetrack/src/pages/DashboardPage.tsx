@@ -16,7 +16,7 @@ import {
 import {
   School, UserX, AlertTriangle, MessageSquare,
   Activity, Zap, DoorOpen, LogOut, Wifi,
-  Radio, Smartphone, ShieldAlert, Timer, TrendingUp, Clock,
+  Radio, Smartphone, ShieldAlert, Timer, TrendingUp, Clock, Gauge,
 } from "lucide-react";
 import { format } from "date-fns";
 import gsap from "gsap";
@@ -672,6 +672,9 @@ export default function DashboardPage() {
         {/* ── School readiness — one honest number ── */}
         <ReadinessStrip />
 
+        {/* ── Phase 9: real-time scan speedometer (live SSE metrics) ── */}
+        <ScanSpeedCard />
+
         {/* ── Arrival pulse + live ops feed ── */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <ArrivalPulse
@@ -750,4 +753,148 @@ export default function DashboardPage() {
 
 function RefreshSpin() {
   return <span className="inline-block h-2.5 w-2.5 animate-spin rounded-full border border-current border-t-transparent" aria-hidden />;
+}
+
+// ── Phase 9 — Scan Speed speedometer ────────────────────────────────
+// REAL metrics streamed from active camera-node / Active Scan sessions via
+// /api/scan-metrics (SSE-published on every report). Arc gauge + needle in
+// the single signature amber accent, P50/P95 latency chips (an average
+// alone hides the single slow frame that ruins a live demo), per-device
+// breakdown and a rolling sparkline so a judge sees CONSISTENT speed.
+
+const SPEED_SCALE_MAX_FPS = 15;
+
+function polarToXY(cx: number, cy: number, r: number, angleDeg: number): { x: number; y: number } {
+  const rad = ((angleDeg - 180) * Math.PI) / 180;
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+}
+
+function arcPath(cx: number, cy: number, r: number, fromDeg: number, toDeg: number): string {
+  const a = polarToXY(cx, cy, r, fromDeg);
+  const b = polarToXY(cx, cy, r, toDeg);
+  const large = Math.abs(toDeg - fromDeg) > 180 ? 1 : 0;
+  return `M ${a.x.toFixed(1)} ${a.y.toFixed(1)} A ${r} ${r} 0 ${large} 1 ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+}
+
+function ScanSpeedCard() {
+  const { data, isLoading } = useQuery<import("@/lib/scan/metrics").ScanMetricsResponse>({
+    queryKey: ["scan-speed"],
+    queryFn: api.scanMetrics,
+    refetchInterval: 3000,
+  });
+  const { status: liveStatus } = useLiveEvents();
+
+  const liveDevices = (data?.devices ?? []).filter((d) => d.live);
+  const primary = liveDevices[0];
+  const fps = primary?.fps ?? 0;
+  const needleDeg = Math.min(180, (fps / SPEED_SCALE_MAX_FPS) * 180);
+  const CX = 110, CY = 100, R = 84;
+
+  const spark = (primary?.trend ?? []).slice(-12);
+  const sparkPts = spark
+    .map((p, i) => {
+      const x = (i / Math.max(1, spark.length - 1)) * 188;
+      const y = 30 - Math.min(26, (p.fps / SPEED_SCALE_MAX_FPS) * 26);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+
+  return (
+    <GlowCard className="p-5">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="text-sm font-semibold text-foreground/85 flex items-center gap-2">
+          <Gauge size={14} className="text-amber-400" /> Scan speed
+        </h3>
+        <span className="st-badge st-badge-slate" title={liveStatus === "live" ? "SSE push connected" : "polling fallback"}>
+          {liveDevices.length > 0 ? `${liveDevices.length} active device${liveDevices.length > 1 ? "s" : ""}` : "no active scans"}
+        </span>
+      </div>
+
+      {isLoading ? (
+        <div className="h-40 flex items-center justify-center">
+          <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        </div>
+      ) : liveDevices.length === 0 || !primary ? (
+        <GlowEmpty
+          icon={<Gauge size={22} />}
+          title="Speedometer idle"
+          hint="Real metrics appear the moment a camera-node or Active Scan session starts processing frames."
+        />
+      ) : (
+        <div className="flex flex-col sm:flex-row gap-4 items-center">
+          {/* ── the gauge ── */}
+          <svg viewBox="0 0 220 120" className="w-[220px] h-[120px] shrink-0" role="img" aria-label={`Scan speed ${fps.toFixed(1)} frames per second`}>
+            {/* track */}
+            <path d={arcPath(CX, CY, R, 0, 180)} fill="none" stroke="hsl(var(--muted-foreground) / 0.18)" strokeWidth="10" strokeLinecap="round" />
+            {/* filled arc — one accent */}
+            <path
+              d={arcPath(CX, CY, R, 0, Math.max(2, needleDeg))}
+              fill="none"
+              stroke="hsl(var(--primary))"
+              strokeWidth="10"
+              strokeLinecap="round"
+              style={{ transition: "d 0.4s ease" }}
+            />
+            {/* ticks */}
+            {[0, 45, 90, 135, 180].map((t) => {
+              const outer = polarToXY(CX, CY, R - 16, t);
+              const inner = polarToXY(CX, CY, R - 22, t);
+              return <line key={t} x1={inner.x} y1={inner.y} x2={outer.x} y2={outer.y} stroke="hsl(var(--muted-foreground) / 0.4)" strokeWidth="1.5" />;
+            })}
+            {/* needle */}
+            {(() => {
+              const tip = polarToXY(CX, CY, R - 26, needleDeg);
+              return (
+                <g style={{ transition: "transform 0.4s cubic-bezier(0.22,1,0.36,1)", transformOrigin: `${CX}px ${CY}px` }}>
+                  <line x1={CX} y1={CY} x2={tip.x} y2={tip.y} stroke="hsl(var(--primary))" strokeWidth="3" strokeLinecap="round" />
+                  <circle cx={CX} cy={CY} r="6" fill="hsl(var(--card))" stroke="hsl(var(--primary))" strokeWidth="2.5" />
+                </g>
+              );
+            })()}
+            <text x={CX} y={CY - 12} textAnchor="middle" className="fill-current text-foreground/85" style={{ fontSize: 26, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+              {fps.toFixed(1)}
+            </text>
+            <text x={CX} y={CY - 0} textAnchor="middle" className="fill-current text-muted-foreground" style={{ fontSize: 9, letterSpacing: 1 }}>
+              FRAMES / SEC
+            </text>
+          </svg>
+
+          {/* ── latency + throughput + sparkline ── */}
+          <div className="flex-1 min-w-0 w-full space-y-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              <span className="st-badge st-badge-amber" title="Median per-frame inference latency">P50 {primary.p50Ms ?? "--"}ms</span>
+              <span className="st-badge st-badge-amber" title="95th percentile — the slow-frame tail">P95 {primary.p95Ms ?? "--"}ms</span>
+              <span className="st-badge st-badge-slate">{primary.mode === "qr" ? "QR" : "face"} · {primary.processedPerMin}/min{primary.codesPerMin > 0 ? ` · ${primary.codesPerMin} codes/min` : ""}</span>
+              <span className="st-badge st-badge-slate font-mono">{primary.backend} · {primary.engine}</span>
+              {primary.degradationLevel > 0 && (
+                <span className="st-badge st-badge-red">auto-degraded L{primary.degradationLevel}</span>
+              )}
+            </div>
+            {/* sparkline — consistent speed proof, not a lucky instant */}
+            <div>
+              <svg viewBox="0 0 188 34" className="w-full h-[34px]">
+                <polyline points={sparkPts} fill="none" stroke="hsl(var(--primary))" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+                <line x1="0" y1="32" x2="188" y2="32" stroke="hsl(var(--muted-foreground) / 0.25)" strokeWidth="1" />
+              </svg>
+              <p className="text-[9px] text-muted-foreground/70 mt-0.5">last ~2 min — fps trend</p>
+            </div>
+            {/* per-device breakdown */}
+            {liveDevices.length > 1 && (
+              <div className="max-h-24 overflow-y-auto space-y-1 pr-1">
+                {liveDevices.map((d) => (
+                  <div key={d.deviceId} className="flex items-center justify-between text-[10px] text-muted-foreground">
+                    <span className="truncate font-mono">{d.deviceId}</span>
+                    <span className="flex items-center gap-2 shrink-0">
+                      <span className="text-foreground/70 tab-nums">{d.fps.toFixed(1)} fps</span>
+                      <span className={d.p95Ms && d.p95Ms > 150 ? "text-red-400" : "text-emerald-400"}>P95 {d.p95Ms ?? "--"}ms</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </GlowCard>
+  );
 }

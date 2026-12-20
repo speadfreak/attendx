@@ -893,6 +893,7 @@ export const api = {
   trend: (range: "today" | "week" | "month") =>
     get<Array<{ date: string; present: number; absent: number; late: number }>>(`/dashboard/attendance-trend?range=${range}`),
   commandCenter: () => get<CommandCenterSnapshot>("/dashboard/command-center"),
+  scanMetrics: () => get<import("@/lib/scan/metrics").ScanMetricsResponse>("/scan-metrics"),
 
   seats: (classroomId: number) => get<SeatRow[]>(`/classrooms/${classroomId}/seats`),
   saveSeats: (classroomId: number, seats: Array<{ seatLabel: string; rowIdx: number; colIdx: number; studentId: number | null }>) =>

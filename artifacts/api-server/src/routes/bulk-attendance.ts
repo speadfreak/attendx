@@ -16,6 +16,7 @@ import { arrivalRulesFromSettings, resolveArrivalStatus, localDayBounds } from "
 import { enqueueAttendanceSms, enqueueJob } from "../lib/jobs";
 import { publishEvent } from "../lib/events";
 import { writeAudit } from "../lib/audit";
+import { recordDeviceOutcome, checkConfidenceDrift } from "../lib/drift";
 
 const router = Router();
 const descriptorSchema = z.array(z.number().finite()).length(128);
@@ -316,6 +317,36 @@ router.post("/attendance/bulk-match", requirePiToken, async (req, res): Promise<
     committedCount: committed,
     brightness: brightnessStats,
   };
+
+  // ── Phase 9 Section 4.2: confidence-drift auto-recalibration ──
+  // Feed THIS batch's routing outcome into the device's rolling window and
+  // check it against the device's own historical baseline. A sustained
+  // spike in review-routing means the physical capture changed (camera
+  // angle nudged, lighting collapsed, lens smeared) — notify loudly, never
+  // silently degrade. Audit-tagged so it's queryable beside [AUTO-HEALED].
+  const driftDevice = requestor.piDeviceId ?? "unknown";
+  recordDeviceOutcome(driftDevice, committed, reviewQueued);
+  const drift = checkConfidenceDrift(driftDevice);
+  if (drift) {
+    const detail = {
+      tag: "[CONFIDENCE-DRIFT]",
+      recentReviewRatio: drift.recentRatio,
+      baselineReviewRatio: drift.baselineRatio,
+      recentBatches: drift.recentBatches,
+      baselineBatches: drift.baselineBatches,
+      hint: "Camera angle or lighting may have changed — recalibrate this gate",
+    };
+    await writeAudit({
+      actorAdminId: null,
+      action: "scan.confidence_drift",
+      targetType: "gate_device",
+      targetId: drift.deviceId,
+      payload: detail,
+    });
+    publishEvent("scan.drift", { deviceId: drift.deviceId, ...detail, at: new Date().toISOString() });
+    Object.assign(responseBody, { confidenceDrift: detail });
+  }
+
   await db.update(jobsTable).set({
     status: "done",
     result: responseBody,

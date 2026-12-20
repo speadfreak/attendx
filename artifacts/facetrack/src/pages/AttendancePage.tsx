@@ -23,11 +23,19 @@ import {
 import { format } from "date-fns";
 import {
   loadModels, onLoadStatusChange, pickPrimaryFace,
-  detectFacesDetailed, detectFacesFast, getBackendName, type FaceDetectionDetail, type LoadStatus,
+  type FaceDetectionDetail, type LoadStatus,
 } from "@/lib/faceApi";
 import { drawFaceHud, type HudLabel } from "@/lib/face/hud";
 import { FaceTracker, pickTrackForLabel, type TrackedFace } from "@/lib/face/tracker";
 import { playMarked, playDuplicate, playUnknown, playPing, primeAudio, isMuted, setMuted } from "@/lib/audio/feedback";
+// Phase 9 — high-speed scan pipeline (worker inference + adaptive sampling)
+import {
+  ensureFaceEngine, engineDetectFast, engineDetectFull, faceEngineBackend, recycleFaceWorker,
+} from "@/lib/scan/face-worker-client";
+import { AdaptiveScanLoop } from "@/lib/scan/scheduler";
+import { ScanAutoHealer } from "@/lib/scan/healer";
+import { ScanMetricsReporter } from "@/lib/scan/metrics";
+import { useLocation } from "wouter";
 
 const BASE = import.meta.env.BASE_URL ?? "/";
 /** Identity-grade match cadence (full pipeline + server round-trip). */
@@ -104,6 +112,8 @@ function CameraTile({
   const framesTotalRef = useRef(0);
   const lastPerfPushRef = useRef(0);
   const matchBusyRef = useRef(false);
+  const metricsRef = useRef<ScanMetricsReporter | null>(null);
+  const healerRef = useRef<ScanAutoHealer | null>(null);
   const [ready, setReady] = useState(false);
   const [liveState, setLiveState] = useState<"no-face" | "scanning" | "matched">("no-face");
   const [facesInView, setFacesInView] = useState(0);
@@ -134,10 +144,57 @@ function CameraTile({
     };
   }, [deviceId, facing]);
 
-  // ── FAST loop: detector-only boxes at maximum sustainable Hz ──
-  // No landmarks, no descriptors, no server — pure tracking input for the
-  // HUD. Back-to-back passes with a tiny gap; the FaceTracker extrapolates
-  // motion between passes so the drawn brackets glide with the face.
+  // ── Phase 9: engine warmup + metrics + auto-healer (per tile) ──
+  useEffect(() => {
+    if (!scanning || !ready) return;
+    let alive = true;
+    const key = `activescan:${deviceId}`;
+    void ensureFaceEngine();
+
+    // Real measured metrics → /api/scan-metrics → dashboard speedometer.
+    const reporter = new ScanMetricsReporter({
+      deviceId: key,
+      mode: "face",
+      auth: "admin",
+      getToken: () => localStorage.getItem("ft_token"),
+    });
+    metricsRef.current = reporter;
+    reporter.start();
+
+    // Stall watchdog + latency-trend recycle + degradation ladder.
+    const healer = new ScanAutoHealer({
+      subject: key,
+      isActive: () => alive && !document.hidden && !!videoRef.current && videoRef.current.readyState >= 2,
+      onRestart: async () => {
+        const ok = await recycleFaceWorker();
+        if (ok) await ensureFaceEngine();
+        return ok;
+      },
+      onStepDown: async () => false, // web tiles keep full fidelity; phone nodes ladder
+      report: (action, detail) => {
+        void fetch(`${BASE}api/scan-metrics/heal`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("ft_token")}` },
+          body: JSON.stringify({ subject: key, action, detail }),
+        }).catch(() => {});
+      },
+    });
+    healerRef.current = healer;
+    healer.start();
+
+    return () => {
+      alive = false;
+      healer.stop();
+      reporter.stop();
+      metricsRef.current = null;
+      healerRef.current = null;
+    };
+  }, [scanning, ready, deviceId]);
+
+  // ── FAST loop: detector-only boxes, worker inference, ADAPTIVE Hz ──
+  // The scheduler syncs to real video frame delivery (rVFC, rAF fallback)
+  // and samples ~2.5 fps when the scene is static, boosting to max rate for
+  // a few seconds whenever motion spikes — the fast-walking-student rule.
   useEffect(() => {
     if (!scanning || !ready) {
       trackerRef.current.reset();
@@ -146,20 +203,24 @@ function CameraTile({
       setFacesInView(0);
       return;
     }
-    let stopped = false;
-    let timer: number | null = null;
-    const tick = async () => {
-      if (stopped) return;
-      const video = videoRef.current;
-      if (video && video.readyState >= 2 && !document.hidden) {
+    const loop = new AdaptiveScanLoop({
+      maxFps: 1000 / FAST_LOOP_GAP_MS,
+      idleFps: 2.5,
+      onFrame: async () => {
+        const video = videoRef.current;
+        if (!video) return;
         const t0 = performance.now();
         try {
-          const dets = await detectFacesFast(video);
-          detectMsRef.current = detectMsRef.current * 0.7 + (performance.now() - t0) * 0.3;
+          const dets = await engineDetectFast(video);
+          const ms = performance.now() - t0;
+          detectMsRef.current = detectMsRef.current * 0.7 + ms * 0.3;
           framesTotalRef.current += 1;
           tickTimesRef.current.push(Date.now());
           trackerRef.current.update(dets, Date.now());
           setFacesInView((n) => (n === trackerRef.current.count ? n : trackerRef.current.count));
+          // healer + speedometer inputs (REAL measured latency)
+          healerRef.current?.markFrame(ms);
+          metricsRef.current?.recordFrame(ms);
           const now = Date.now();
           if (now - lastPerfPushRef.current >= PERF_PUSH_MS) {
             lastPerfPushRef.current = now;
@@ -169,21 +230,17 @@ function CameraTile({
               fps: Math.round(fps * 10) / 10,
               frames: framesTotalRef.current,
               detectMs: Math.round(detectMsRef.current),
-              backend: getBackendName(),
+              backend: faceEngineBackend(),
             });
           }
         } catch {
           /* detector hiccup — skip this pass */
         }
-      } else if (!video || video.readyState < 2) {
-        trackerRef.current.reset();
-      }
-      if (!stopped) timer = window.setTimeout(() => void tick(), FAST_LOOP_GAP_MS);
-    };
-    void tick();
+      },
+    });
+    loop.start(videoRef.current);
     return () => {
-      stopped = true;
-      if (timer !== null) window.clearTimeout(timer);
+      loop.stop();
       trackerRef.current.reset();
     };
   }, [scanning, ready, deviceId]);
@@ -204,7 +261,9 @@ function CameraTile({
       if (video && video.readyState >= 2 && !document.hidden && !matchBusyRef.current && !fresh && trackerRef.current.count > 0) {
         matchBusyRef.current = true;
         try {
-          const faces = await detectFacesDetailed(video);
+          // Phase 9: full pipeline (tiny detector boxes → landmarks →
+          // descriptors) runs in the worker; main thread stays buttery.
+          const faces = await engineDetectFull(video);
           if (faces.length > 0) {
             // Full-pipeline boxes refine the tracker's motion model too.
             trackerRef.current.update(faces, now);
@@ -470,6 +529,7 @@ function LiveEventTicker() {
 export default function AttendancePage() {
   const { toast } = useToast();
   const { lastEvent } = useLiveEvents();
+  const [, navigate] = useLocation();
 
   const [tab, setTab] = useState<"face" | "qr" | "manual">("face");
   const [autoMode, setAutoMode] = useState(true);
@@ -519,6 +579,23 @@ export default function AttendancePage() {
   }, []);
 
   useEffect(() => { void enumerateCameras(); }, [enumerateCameras]);
+
+  // Phase 9 Section 5 — arriving via "Scan with this gate" (Camera Network
+  // device card) lands on /attendance?autostart=1&device=<id>: face tab
+  // primes, audio unlocks, and the local camera tile starts scanning. The
+  // param is consumed + stripped so back-navigation doesn't re-trigger it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("autostart") !== "1") return;
+    setTab("face");
+    primeAudio();
+    setActiveCams((prev) => (prev.length > 0 ? prev : ["default"]));
+    params.delete("autostart");
+    params.delete("device");
+    const rest = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const toggleCam = (deviceId: string) => {
     setActiveCams((prev) => {
@@ -694,7 +771,25 @@ export default function AttendancePage() {
           <SectionTitle className="gx-title-gradient" sub="REALTIME AI FACE + QR ATTENDANCE — LIVE NODE SYNC">
             Active scan
           </SectionTitle>
-          <div className="flex items-center gap-2 w-full sm:w-56">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            {/* Phase 9 Section 5: real route-based navigation between the
+                two scan surfaces — browser back/forward and direct links work. */}
+            <button
+              type="button"
+              onClick={() => navigate("/operations")}
+              className="st-badge st-badge-amber shrink-0 cursor-pointer"
+              title="Open Camera Network — see every paired gate/phone camera"
+            >
+              <Smartphone size={11} className="mr-1" /> Camera Network
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/qr-terminal")}
+              className="st-badge st-badge-cyan shrink-0 cursor-pointer"
+              title="Switch to the QR gate terminal"
+            >
+              <QrCode size={11} className="mr-1" /> QR Terminal
+            </button>
             <select
               value={selectedClassroomId}
               onChange={(e) => setSelectedClassroomId(e.target.value)}

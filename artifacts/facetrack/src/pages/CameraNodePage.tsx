@@ -20,8 +20,16 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import {
-  loadModels, detectFacesDetailed, detectFacesFast, onLoadStatusChange, type FaceDetectionDetail, type LoadStatus,
+  loadModels, onLoadStatusChange, type FaceDetectionDetail, type LoadStatus,
 } from "@/lib/faceApi";
+// Phase 9 — high-speed scan pipeline (worker inference + adaptive sampling)
+import {
+  ensureFaceEngine, engineDetectFast, engineDetectFull, faceEngineBackend, recycleFaceWorker,
+} from "@/lib/scan/face-worker-client";
+import { AdaptiveScanLoop, TimeWindowBatcher } from "@/lib/scan/scheduler";
+import { ScanAutoHealer } from "@/lib/scan/healer";
+import { ScanMetricsReporter } from "@/lib/scan/metrics";
+import { decodeAllQrCodes, qrFastEngine, recordQrLatency } from "@/lib/scan/qr-fast";
 import { drawFaceHud, type HudLabel } from "@/lib/face/hud";
 import { FaceTracker, pickTrackForLabel } from "@/lib/face/tracker";
 import {
@@ -47,7 +55,7 @@ import {
   type CameraFailureKind,
 } from "@/lib/camera-node/camera";
 import {
-  BarcodeDetectorEngine, Html5QrcodeEngine, qrEngineKind, qrEngineLabel,
+  Html5QrcodeEngine, qrEngineKind, qrEngineLabel,
   type QrEngineKind,
 } from "@/lib/camera-node/qr-decoder";
 import { playTone } from "@/lib/camera-node/sounds";
@@ -227,7 +235,8 @@ export default function CameraNodePage() {
   const fallbackEngineRef = useRef<Html5QrcodeEngine | null>(null);
   const endedHandlerRef = useRef<(() => void) | null>(null);
   const healthRef = useRef(new HealthMonitor());
-  const barcodeEngineRef = useRef(new BarcodeDetectorEngine());
+  // (Phase 9: the QR path uses the decodeAllQrCodes pipeline — native
+  // BarcodeDetector multi-code or the jsQR worker, no engine instance here.)
   const framesRef = useRef<Array<{ descriptors: number[][]; boxes: Array<number[] | null>; brightness: number }>>([]);
   const flushingRef = useRef(false);
   const lastFlushAtRef = useRef(0);
@@ -252,6 +261,11 @@ export default function CameraNodePage() {
   const hudCanvasRef = useRef<HTMLCanvasElement>(null);
   const facesRef = useRef<FaceDetectionDetail[]>([]);
   const trackerRef = useRef(new FaceTracker());
+  // Phase 9 — speedometer + auto-healer state
+  const metricsRef = useRef<ScanMetricsReporter | null>(null);
+  const healerRef = useRef<ScanAutoHealer | null>(null);
+  const [degradeLevel, setDegradeLevel] = useState(0);
+  const [qrEngineLive, setQrEngineLive] = useState<string>("");
   const primaryBoxRef = useRef<{ box: FaceDetectionDetail["box"]; at: number } | null>(null);
   const hudMatchRef = useRef<{ name: string; confidence: number; committed: boolean; at: number; box: FaceDetectionDetail["box"] } | null>(null);
   const announceTimerRef = useRef<number | null>(null);
@@ -263,12 +277,12 @@ export default function CameraNodePage() {
    */
   const liveRef = useRef({
     phase, mode, cameraOn, cameraState, engineKind, effectiveQuality, dataSaver,
-    healthStatus, battery, connection, fps, resolution, hbFailures,
+    healthStatus, battery, connection, fps, resolution, hbFailures, degradeLevel,
   });
   useEffect(() => {
     liveRef.current = {
       phase, mode, cameraOn, cameraState, engineKind, effectiveQuality, dataSaver,
-      healthStatus, battery, connection, fps, resolution, hbFailures,
+      healthStatus, battery, connection, fps, resolution, hbFailures, degradeLevel,
     };
   });
 
@@ -1041,53 +1055,102 @@ export default function CameraNodePage() {
     return () => window.clearInterval(id);
   }, [cameraOn]);
 
-  // ── FACE engine (own stream only): two-stage pipeline ──
-  // STAGE 1 (fast loop): bare tiny-detector boxes at the profile's tracking Hz
-  // → FaceTracker → buttery HUD tracking. No landmarks, no descriptors.
-  // STAGE 2 (descriptor loop): full pipeline ~0.8 Hz → descriptors buffered
-  // for the server match batch + primary-face bookkeeping.
+  // ── Phase 9: metrics reporter + auto-healer (device-authenticated) ──
+  useEffect(() => {
+    if (!cameraOn || phase !== "ready") return;
+    const reporter = new ScanMetricsReporter({
+      deviceId: deviceIdRef.current || "phone-node",
+      mode: "face",
+      auth: "device",
+      getToken: () => tokenRef.current,
+    });
+    metricsRef.current = reporter;
+    reporter.start();
+    void ensureFaceEngine();
+
+    const healer = new ScanAutoHealer({
+      subject: deviceIdRef.current || "phone-node",
+      isActive: () => liveRef.current.cameraOn && liveRef.current.cameraState === "on" && !document.hidden,
+      onRestart: async () => {
+        const ok = await recycleFaceWorker();
+        if (ok) await ensureFaceEngine();
+        return ok;
+      },
+      // Graceful degradation ladder: sustained poor performance even after
+      // restarts steps DOWN (halved sample rate per level) rather than
+      // struggling. Level shows on this device's card via the heartbeat.
+      onStepDown: async (level) => {
+        if (level > 3) return false;
+        setDegradeLevel(level);
+        return true;
+      },
+      onRecycleCheck: () => !trackerRef.current.count, // recycle only when quiet
+      report: (action, detail) => {
+        void fetch("/api/scan-metrics/heal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Pi-Token": tokenRef.current },
+          body: JSON.stringify({ subject: deviceIdRef.current || "phone-node", action, detail }),
+        }).catch(() => {});
+      },
+    });
+    healerRef.current = healer;
+    healer.start();
+
+    return () => {
+      healer.stop();
+      reporter.stop();
+      metricsRef.current = null;
+      healerRef.current = null;
+    };
+  }, [cameraOn, phase]);
+
+  // ── FACE engine (own stream only): Phase 9 adaptive pipeline ──
+  // Worker inference + rVFC capture + motion-adaptive sampling: ~2.5 fps
+  // when the corridor is idle, boosted to the profile's detectFps ceiling
+  // whenever motion spikes (fast-walking students). STAGE 2 samples
+  // identity descriptors and shapes match batches by TIME WINDOW so the
+  // multi-frame consensus guarantee stays correct at any sample rate.
   useEffect(() => {
     const ownStreamMode = mode === "face" || (mode === "qr" && engineKind === "barcodedetector");
     const faceActive = cameraOn && cameraState === "on" && mode === "face" && ownStreamMode && modelStatus === "ready";
     if (!faceActive) return;
 
-    let stopped = false;
-    let busy = false;
-    let timer: number | null = null;
-    const interval = 1000 / QUALITY_SPECS[effectiveQuality].detectFps;
-
-    const tick = async () => {
-      if (stopped) return;
-      const video = videoRef.current;
-      if (video && video.readyState >= 2 && !document.hidden && !busy) {
-        busy = true;
+    const maxFps = Math.max(2, QUALITY_SPECS[effectiveQuality].detectFps / Math.max(1, degradeLevel));
+    const loop = new AdaptiveScanLoop({
+      maxFps,
+      idleFps: Math.min(2.5, maxFps),
+      onFrame: async () => {
+        const video = videoRef.current;
+        if (!video) return;
         tickTimesRef.current.push(Date.now());
         try {
           setHealthStatus(healthRef.current.sample(video));
-          const dets = await detectFacesFast(video);
+          const t0 = performance.now();
+          const dets = await engineDetectFast(video);
+          const ms = performance.now() - t0;
           trackerRef.current.update(dets, Date.now());
           setFacesInView(trackerRef.current.count);
           const primary = trackerRef.current.primary();
           if (primary) {
             primaryBoxRef.current = { box: primary, at: Date.now() };
           }
+          healerRef.current?.markFrame(ms);
+          metricsRef.current?.recordFrame(ms);
+          metricsRef.current?.setMeta({ backend: faceEngineBackend(), engine: "worker-face" });
         } catch {
           /* detector hiccup — skip this frame */
         }
-        busy = false;
-      }
-      if (!stopped) timer = window.setTimeout(() => void tick(), Math.max(interval, 40));
-    };
+      },
+    });
+    loop.start(videoRef.current);
 
-    void tick();
     return () => {
-      stopped = true;
-      if (timer !== null) window.clearTimeout(timer);
+      loop.stop();
       trackerRef.current.reset();
     };
-  }, [cameraOn, cameraState, mode, engineKind, modelStatus, effectiveQuality]);
+  }, [cameraOn, cameraState, mode, engineKind, modelStatus, effectiveQuality, degradeLevel]);
 
-  // ── STAGE 2: descriptor sampling for the identity match batch ──
+  // ── STAGE 2: descriptor sampling, time-window batched for consensus ──
   useEffect(() => {
     const faceActive = cameraOn && cameraState === "on" && mode === "face" && modelStatus === "ready";
     if (!faceActive) return;
@@ -1095,6 +1158,10 @@ export default function CameraNodePage() {
     let stopped = false;
     let busy = false;
     let timer: number | null = null;
+    // Phase 9: batches span a bounded real-time window (0.5–1.2 s), so the
+    // server's frame-count consensus is a TIME-consensus no matter how fast
+    // the adaptive sampler is currently flowing.
+    const batcher = new TimeWindowBatcher({ minWindowMs: 500, maxWindowMs: 1_200, consensusMin: 2 });
 
     const tick = async () => {
       if (stopped) return;
@@ -1102,20 +1169,26 @@ export default function CameraNodePage() {
       if (video && video.readyState >= 2 && !document.hidden && !busy) {
         busy = true;
         try {
-          const detections = await detectFacesDetailed(video);
+          const detections = await engineDetectFull(video);
           if (detections.length > 0) {
             // Full-pipeline boxes also refine the tracker's motion model.
             trackerRef.current.update(detections, Date.now());
             facesRef.current = detections;
             primaryBoxRef.current = { box: trackerRef.current.primary() ?? detections[0].box, at: Date.now() };
             const sampled = detections.slice(0, 20);
-            framesRef.current.push({
+            const shaped = batcher.push({
               descriptors: sampled.map((d) => Array.from(d.descriptor)),
               boxes: sampled.map((d) => [d.box.x, d.box.y, d.box.width, d.box.height] as number[]),
               brightness: sampleFrameBrightness(video),
+              capturedAt: Date.now(),
             });
-            while (framesRef.current.length > MAX_FRAMES_PER_BATCH) framesRef.current.shift();
-            if (Date.now() - lastFlushAtRef.current >= FACE_FLUSH_INTERVAL_MS) {
+            if (shaped) {
+              framesRef.current = shaped.frames.map((f) => ({
+                descriptors: f.descriptors,
+                boxes: f.boxes ?? [],
+                brightness: f.brightness ?? -1,
+              }));
+              lastFlushAtRef.current = Date.now();
               void flushFaces();
             }
           } else {
@@ -1133,6 +1206,17 @@ export default function CameraNodePage() {
     return () => {
       stopped = true;
       if (timer !== null) window.clearTimeout(timer);
+      // Drain a pending partial batch on teardown so a face seen in the
+      // last 500ms still gets its consensus window submitted.
+      const drained = batcher.drain();
+      if (drained) {
+        framesRef.current = drained.frames.map((f) => ({
+          descriptors: f.descriptors,
+          boxes: f.boxes ?? [],
+          brightness: f.brightness ?? -1,
+        }));
+        void flushFaces();
+      }
     };
   }, [cameraOn, cameraState, mode, modelStatus, flushFaces]);
 
@@ -1192,12 +1276,13 @@ export default function CameraNodePage() {
     };
   }, [stopQrAnnouncementLoop]);
 
-  // ── QR decode loop (native BarcodeDetector over our own stream) ──
+  // ── QR decode loop (Phase 9 bulk multi-code pipeline over our own stream) ──
 
   useEffect(() => {
     const nativeActive = cameraOn && cameraState === "on" && mode === "qr" && engineKind === "barcodedetector";
     if (!nativeActive) return;
 
+    setQrEngineLive(qrFastEngine());
     let stopped = false;
     let busy = false;
     let timer: number | null = null;
@@ -1211,8 +1296,20 @@ export default function CameraNodePage() {
         tickTimesRef.current.push(Date.now());
         try {
           setHealthStatus(healthRef.current.sample(video));
-          const token = await barcodeEngineRef.current.decode(video);
-          if (token) void submitQrToken(token);
+          // Phase 9: ALL codes in one frame — a group of students holding up
+          // badges together decodes in a single pass. Per-token debounce +
+          // server nonce idempotency stop rapid-frame resubmission.
+          const { ms, hits } = await decodeAllQrCodes(video);
+          recordQrLatency(ms);
+          metricsRef.current?.recordFrame(ms);
+          metricsRef.current?.recordCodes(hits.length);
+          metricsRef.current?.setMode("qr");
+          metricsRef.current?.setMeta({ backend: "native", engine: qrFastEngine() });
+          if (hits.length > 0) {
+            for (const hit of hits) {
+              void submitQrToken(hit.value);
+            }
+          }
         } catch {
           /* skip this frame */
         }
@@ -1268,7 +1365,7 @@ export default function CameraNodePage() {
       const body: HeartbeatBody = {
         status: !cameraRunning
           ? "connected"
-          : unhealthy || live.hbFailures > 0
+          : unhealthy || live.hbFailures > 0 || live.degradeLevel > 0
             ? "degraded"
             : "running_task",
         mode: live.mode,
@@ -1651,7 +1748,10 @@ export default function CameraNodePage() {
             <Chip className="border-red-400/25 bg-red-400/10 text-red-300 backdrop-blur-md" icon={AlertTriangle} label="match sync error" />
           )}
           {mode === "qr" && (
-            <Chip className="border-foreground/10 bg-card/45 text-foreground/50 backdrop-blur-md" icon={QrCode} label={qrEngineLabel(engineKind)} />
+            <Chip className="border-foreground/10 bg-card/45 text-foreground/50 backdrop-blur-md" icon={QrCode} label={qrEngineLive === "barcodedetector" ? "native multi-code" : qrEngineLabel(engineKind)} />
+          )}
+          {degradeLevel > 0 && (
+            <Chip className="border-amber-400/25 bg-amber-400/10 text-amber-200 backdrop-blur-md" icon={Leaf} label={`auto-degraded L${degradeLevel}`} />
           )}
           {spoolCount > 0 && (
             <Chip className="border-amber-400/25 bg-amber-400/10 text-amber-200 backdrop-blur-md" icon={RefreshCw} label={`${spoolCount} spooled`} />

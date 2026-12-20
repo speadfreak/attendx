@@ -28,6 +28,7 @@ import arduinoRouter from "./arduino";
 import opsConsoleRouter from "./ops-console";
 import hrRouter from "./hr";
 import escalationsRouter from "./escalations";
+import scanMetricsRouter from "./scan-metrics";
 
 const router: IRouter = Router();
 
@@ -60,5 +61,6 @@ router.use(arduinoRouter);
 router.use(opsConsoleRouter);
 router.use(hrRouter);
 router.use(escalationsRouter);
+router.use(scanMetricsRouter);
 
 export default router;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { formatDistanceToNowStrict } from "date-fns";
@@ -506,6 +507,7 @@ function DeviceCard({
   onDisconnect: (d: GateDeviceRow) => void;
   disconnectPending: boolean;
 }) {
+  const [, navigate] = useLocation();
   const meta = statusMeta(device);
   const nextMode = device.mode === "face" ? "QR" : "Face";
   const quality: QualityChoice = (device.targetQuality as QualityChoice) || "auto";
@@ -661,6 +663,20 @@ function DeviceCard({
                 </SelectContent>
               </Select>
 
+              {/* Phase 9 Section 5 — scoped jump: this device's card opens
+                  Active Scan auto-started for THIS gate. Real route with a
+                  query param, so back/forward and direct links work. */}
+              <button
+                type="button"
+                onClick={() => navigate(`/attendance?autostart=1&device=${encodeURIComponent(device.id)}`)}
+                className={`${btnBase} w-full`}
+                aria-label={`Open Active Scan scoped to ${device.name}`}
+                title="Open the Active Scan console auto-started for this gate"
+              >
+                <ScanFace size={14} aria-hidden="true" />
+                Scan with this gate
+              </button>
+
               {device.online ? (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
@@ -711,6 +727,7 @@ function DeviceCard({
 
 export function CameraNetworkCard() {
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const queryClient = useQueryClient();
   const devicesQuery = useQuery({
     queryKey: ["camera-network"],
@@ -875,6 +892,18 @@ export function CameraNetworkCard() {
             <button type="button" onClick={openPair} className={accentBtn} data-testid="button-pair-camera">
               <Camera size={15} aria-hidden="true" />
               Pair new camera
+            </button>
+            {/* Phase 9 Section 5 — reverse navigation: from a device's card
+                straight into Active Scan. Real route, back/forward safe. */}
+            <button
+              type="button"
+              onClick={() => navigate("/attendance")}
+              className={btnBase}
+              aria-label="Open Active Scan console"
+              title="Jump to the Active Scan console"
+            >
+              <ScanFace size={14} aria-hidden="true" />
+              Open Active Scan
             </button>
           </div>
         </div>

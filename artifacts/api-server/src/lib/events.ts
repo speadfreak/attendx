@@ -37,7 +37,11 @@ export interface LiveEvent {
     | "escalation.improvement"
     | "escalation.digest"
     | "escalation.parent_replied"
-    | "heartbeat";
+    | "heartbeat"
+    // Phase 9: live scan-speed metrics + auto-healer actions
+    | "scan.metrics"
+    | "scan.healed"
+    | "scan.drift";
   payload: Record<string, unknown>;
   at: string;
 }
