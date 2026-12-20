@@ -561,7 +561,7 @@ export default function ReportsPage() {
                   <GlowEmpty icon={<AlertTriangle size={24} />} title="No active escalation cases" hint="Students cross thresholds as the daily engine evaluates rolling absence/late counts. Run the sweep to evaluate now." />
                 ) : (
                   <table className="w-full text-sm">
-                    <thead className="sticky top-0 bg-card/95 backdrop-blur">
+                    <thead className="sticky top-0 bg-card">
                       <tr className="gx-table-head text-left text-[10px] text-foreground/35">
                         <th className="px-4 py-3">Tier</th>
                         <th className="px-4 py-3">Student</th>
@@ -679,7 +679,7 @@ export default function ReportsPage() {
                 <GlowEmpty icon={<FileText size={24} />} title="No attendance records for these filters" />
               ) : (
                 <table className="w-full text-sm">
-                  <thead className="sticky top-0 bg-card/95 backdrop-blur">
+                  <thead className="sticky top-0 bg-card">
                     <tr className="gx-table-head text-left text-[10px] text-foreground/35">
                       <th className="px-4 py-3">Student</th>
                       <th className="px-4 py-3">Classroom</th>

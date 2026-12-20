@@ -320,6 +320,13 @@ export function Layout({ children }: { children: ReactNode }) {
 
   // Sidebar mount animation
   useEffect(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      // Skip entrance choreography entirely — snap to final state instantly.
+      gsap.set([sidebarRef.current, logoRef.current], { x: 0, y: 0, opacity: 1 });
+      gsap.set(navItemsRef.current.filter(Boolean), { x: 0, opacity: 1 });
+      return;
+    }
     const ctx = gsap.context(() => {
       gsap.set(sidebarRef.current, { x: -20, opacity: 0 });
       gsap.set(navItemsRef.current.filter(Boolean), { x: -15, opacity: 0 });
@@ -332,9 +339,11 @@ export function Layout({ children }: { children: ReactNode }) {
         stagger: 0.04, delay: 0.25,
       });
 
+      // GPU-only pulse — animating `filter` forces repaints on every frame,
+      // which was a measurable drag on low-power devices.
       gsap.to(logoImgRef.current, {
-        filter: "drop-shadow(0 0 12px rgba(139,146,160,0.9)) drop-shadow(0 0 4px rgba(139,146,160,1))",
-        duration: 2, yoyo: true, repeat: -1, ease: "sine.inOut",
+        opacity: 0.72,
+        duration: 1.6, yoyo: true, repeat: -1, ease: "sine.inOut",
       });
     }, sidebarRef);
     return () => ctx.revert();
@@ -342,9 +351,13 @@ export function Layout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!pageRef.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      gsap.set(pageRef.current, { opacity: 1, y: 0 });
+      return;
+    }
     gsap.fromTo(pageRef.current,
       { opacity: 0, y: 12 },
-      { opacity: 1, y: 0, duration: 0.45, ease: "expo.out" }
+      { opacity: 1, y: 0, duration: 0.45, ease: "expo.out", overwrite: "auto" }
     );
   }, [location]);
 
@@ -505,10 +518,10 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* ── Desktop Sidebar — permanently locked relative to the viewport ── */}
       <aside
         ref={sidebarRef}
-        className={`gx-sidebar-rail hidden h-full shrink-0 md:flex flex-col overflow-hidden relative backdrop-blur-xl border-r gx-accent-border ${
+        className={`gx-sidebar-rail hidden h-full shrink-0 md:flex flex-col overflow-hidden relative border-r gx-accent-border ${
           collapsed ? "w-[76px]" : "w-60"
         }`}
-        style={{ background: "linear-gradient(180deg, hsl(var(--sidebar) / 0.86) 0%, hsl(var(--sidebar) / 0.94) 100%)" }}
+        style={{ background: "linear-gradient(180deg, hsl(var(--sidebar) / 0.97) 0%, hsl(var(--sidebar) / 0.99) 100%)" }}
       >
         <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-purple-500/40 to-transparent" />
 
@@ -657,10 +670,10 @@ export function Layout({ children }: { children: ReactNode }) {
 
       {/* ── Mobile Drawer ──────────────────────────────── */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 flex flex-col md:hidden transition-transform duration-300 border-r gx-accent-border backdrop-blur-xl ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 flex flex-col md:hidden transition-transform duration-300 border-r gx-accent-border ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
-        style={{ background: "linear-gradient(180deg, hsl(var(--sidebar) / 0.92) 0%, hsl(var(--sidebar) / 0.96) 100%)" }}
+        style={{ background: "linear-gradient(180deg, hsl(var(--sidebar) / 0.98) 0%, hsl(var(--sidebar)) 100%)" }}
       >
         <div className="p-4 flex items-center justify-between border-b border-foreground/10">
           <div className="flex items-center gap-2">

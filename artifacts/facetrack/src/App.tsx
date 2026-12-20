@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Switch, Route, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -10,28 +11,58 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { ShieldOff } from "lucide-react";
 import NotFound from "@/pages/not-found";
 
-import LoginPage from "@/pages/LoginPage";
-import DashboardPage from "@/pages/DashboardPage";
-import AttendancePage from "@/pages/AttendancePage";
-import StudentsPage from "@/pages/StudentsPage";
-import ClassroomsPage from "@/pages/ClassroomsPage";
-import ReportsPage from "@/pages/ReportsPage";
-import SmsLogsPage from "@/pages/SmsLogsPage";
-import AdminsPage from "@/pages/AdminsPage";
-import OperationsPage from "@/pages/OperationsPage";
-import ReviewQueuePage from "@/pages/ReviewQueuePage";
-import FraudSignalsPage from "@/pages/FraudSignalsPage";
-import GatesPage from "@/pages/GatesPage";
-import QrTerminalPage from "@/pages/QrTerminalPage";
-import QrManagerPage from "@/pages/QrManagerPage";
-import SmsTemplatesPage from "@/pages/SmsTemplatesPage";
-import AuditPage from "@/pages/AuditPage";
-import CameraNodePage from "@/pages/CameraNodePage";
-import ArduinoPage from "@/pages/ArduinoPage";
-import OpsTerminalPage from "@/pages/OpsTerminalPage";
-import HrPage from "@/pages/HrPage";
+/* ── Performance: route-level code splitting ─────────────────────────────
+   Every page is lazy-loaded so the initial bundle only carries the shell.
+   Heavy surfaces (face-api, WebUSB, terminal, camera) are fetched on demand
+   instead of being parsed on first paint of every visit. */
+const LoginPage = lazy(() => import("@/pages/LoginPage"));
+const DashboardPage = lazy(() => import("@/pages/DashboardPage"));
+const AttendancePage = lazy(() => import("@/pages/AttendancePage"));
+const StudentsPage = lazy(() => import("@/pages/StudentsPage"));
+const ClassroomsPage = lazy(() => import("@/pages/ClassroomsPage"));
+const ReportsPage = lazy(() => import("@/pages/ReportsPage"));
+const SmsLogsPage = lazy(() => import("@/pages/SmsLogsPage"));
+const AdminsPage = lazy(() => import("@/pages/AdminsPage"));
+const OperationsPage = lazy(() => import("@/pages/OperationsPage"));
+const ReviewQueuePage = lazy(() => import("@/pages/ReviewQueuePage"));
+const FraudSignalsPage = lazy(() => import("@/pages/FraudSignalsPage"));
+const GatesPage = lazy(() => import("@/pages/GatesPage"));
+const QrTerminalPage = lazy(() => import("@/pages/QrTerminalPage"));
+const QrManagerPage = lazy(() => import("@/pages/QrManagerPage"));
+const SmsTemplatesPage = lazy(() => import("@/pages/SmsTemplatesPage"));
+const AuditPage = lazy(() => import("@/pages/AuditPage"));
+const CameraNodePage = lazy(() => import("@/pages/CameraNodePage"));
+const ArduinoPage = lazy(() => import("@/pages/ArduinoPage"));
+const OpsTerminalPage = lazy(() => import("@/pages/OpsTerminalPage"));
+const HrPage = lazy(() => import("@/pages/HrPage"));
 
-const queryClient = new QueryClient();
+/* ── Performance: sane query cache defaults ──────────────────────────────
+   Default TanStack Query behavior (staleTime 0 + refetchOnWindowFocus) made
+   every page refetch and re-render its whole dataset on every tab focus —
+   a major source of the "everything lags" feel. These defaults keep data
+   warm for 30s, refetch in the background at most once per focus, and cap
+   retries so failed calls don't hammer the API. */
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      gcTime: 5 * 60_000,
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
+
+function RouteSuspenseFallback() {
+  return (
+    <div className="min-h-[60vh] flex items-center justify-center">
+      <div className="flex flex-col items-center gap-3">
+        <div className="w-8 h-8 border-[3px] border-primary border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs text-muted-foreground/60">Loading surface…</p>
+      </div>
+    </div>
+  );
+}
 
 function Forbidden() {
   return (
@@ -76,7 +107,9 @@ function ProtectedRoute({
 
   return (
     <Layout>
-      <Component />
+      <Suspense fallback={<RouteSuspenseFallback />}>
+        <Component />
+      </Suspense>
     </Layout>
   );
 }
@@ -84,7 +117,7 @@ function ProtectedRoute({
 function Router() {
   return (
     <Switch>
-      <Route path="/login" component={LoginPage} />
+      <Route path="/login">{() => <Suspense fallback={<RouteSuspenseFallback />}><LoginPage /></Suspense>}</Route>
       <Route path="/">
         <Redirect to="/dashboard" />
       </Route>
@@ -108,7 +141,7 @@ function Router() {
       {/* Phase 7 — phone gate camera node: PUBLIC route, authenticated by its
           paired device token (the phone has no admin login). Renders outside
           the admin Layout shell, full-screen kiosk style. */}
-      <Route path="/camera-node" component={CameraNodePage} />
+      <Route path="/camera-node">{() => <Suspense fallback={<RouteSuspenseFallback />}><CameraNodePage /></Suspense>}</Route>
       {/* Phase 7 — Arduino Gate Controller Studio (Web Serial flasher + IR
           sensor monitor) for the geofence hardware side of the gates. */}
       <Route path="/arduino">{() => <ProtectedRoute component={ArduinoPage} roles={["super_admin", "admin"]} />}</Route>

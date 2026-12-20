@@ -1019,6 +1019,24 @@ export default function StudentsPage() {
   const studentRows = ((students ?? []) as unknown as Student[]);
   const studentErrorMessage = error instanceof Error ? error.message : "Unknown error";
 
+  /* ── Performance: client-side pagination ──────────────────────────────
+     With the Phase 8 demo dataset (~2,800 students) the table previously
+     mounted thousands of rows — each with its own Radix DropdownMenu — in
+     one shot, freezing the main thread on paint and on every keystroke.
+     25 rows per page keeps the DOM tiny and scrolling buttery. */
+  const PAGE_SIZE = 25;
+  const [page, setPage] = useState(1);
+
+  // Any filter change snaps back to the first page.
+  useEffect(() => { setPage(1); }, [search, classroomFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(studentRows.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedRows = useMemo(
+    () => studentRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [studentRows, safePage]
+  );
+
   // Command palette "open student" focus support
   useEffect(() => {
     const focusId = searchParams.get("focus");
@@ -1175,7 +1193,7 @@ export default function StudentsPage() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    studentRows.map((s) => {
+                    pagedRows.map((s) => {
                       const hasQr = !!s.hasActiveQr;
                       const noIdentity = !s.hasFaceEncoding && !hasQr;
                       return (
@@ -1272,6 +1290,40 @@ export default function StudentsPage() {
                 </TableBody>
               </Table>
             </div>
+            {/* pagination footer */}
+            {!isLoading && !isError && studentRows.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-foreground/10">
+                <p className="text-xs text-foreground/40">
+                  <span className="font-mono text-foreground/60">
+                    {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, studentRows.length)}
+                  </span>{" "}
+                  of {studentRows.length} students
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 px-2.5"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage(safePage - 1)}
+                  >
+                    Previous
+                  </Button>
+                  <span className="text-xs font-mono text-foreground/50 px-2">
+                    {safePage} / {totalPages}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 px-2.5"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage(safePage + 1)}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
           </CardContent>
         </GlowCard>
       </div>

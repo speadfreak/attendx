@@ -157,15 +157,18 @@
 @layer base {
   * { @apply border-border; }
   body { @apply font-sans antialiased bg-background text-foreground; }
+  /* Cinematic smooth scrolling — inertial-feel anchor jumps, but respects
+     users with vestibular sensitivity (prefers-reduced-motion). */
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+  }
 }
 
 /* ============================================================
    SURFACES — flat panels, hairline borders, no glow
    ============================================================ */
 .glass-panel {
-  background: hsl(var(--card) / 0.72);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: hsl(var(--card) / 0.82);
   border: 1px solid hsl(var(--border));
 }
 
@@ -673,8 +676,6 @@ tr.gx-table-head,
   border-radius: var(--radius-panel);
   background: var(--gx-card-bg);
   box-shadow: var(--gx-glow-outer);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 .gx-panel::after { content: none; }
 
