@@ -774,21 +774,27 @@ export default function AttendancePage() {
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {/* Phase 9 Section 5: real route-based navigation between the
                 two scan surfaces — browser back/forward and direct links work. */}
+            {/* Phase 9 Section 5: real route-based navigation between the
+                two scan surfaces — browser back/forward and direct links
+                work. Prominent 44px touch targets, impossible to miss. */}
             <button
               type="button"
               onClick={() => navigate("/operations")}
-              className="st-badge st-badge-amber shrink-0 cursor-pointer"
+              className="group flex items-center gap-2 min-h-11 px-4 rounded-xl bg-gradient-to-r from-purple-500/30 to-fuchsia-500/20 border border-purple-400/40 text-purple-100 text-sm font-semibold hover:from-purple-500/45 hover:to-fuchsia-500/30 hover:border-purple-300/60 transition-all shadow-lg shadow-purple-500/10 shrink-0"
               title="Open Camera Network — see every paired gate/phone camera"
             >
-              <Smartphone size={11} className="mr-1" /> Camera Network
+              <Smartphone size={16} className="group-hover:scale-110 transition-transform" aria-hidden="true" />
+              Camera Network
+              <span className="text-[9px] font-mono uppercase tracking-wider text-purple-300/80 border border-purple-300/30 rounded px-1.5 py-0.5">gates</span>
             </button>
             <button
               type="button"
               onClick={() => navigate("/qr-terminal")}
-              className="st-badge st-badge-cyan shrink-0 cursor-pointer"
+              className="group flex items-center gap-2 min-h-11 px-4 rounded-xl bg-card/60 border border-cyan-300/30 text-cyan-100 text-sm font-semibold hover:bg-cyan-400/15 hover:border-cyan-200/50 transition-all shrink-0"
               title="Switch to the QR gate terminal"
             >
-              <QrCode size={11} className="mr-1" /> QR Terminal
+              <QrCode size={16} className="group-hover:scale-110 transition-transform" aria-hidden="true" />
+              QR Terminal
             </button>
             <select
               value={selectedClassroomId}
