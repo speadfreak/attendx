@@ -8,6 +8,7 @@ import { getSystemSettings } from "./system-settings";
 import {
   arrivalRulesFromSettings, isPastAbsenceCutoff, localDayBounds,
 } from "./attendance-rules";
+import { loadSchoolCalendar, isSchoolDayForClassroom } from "./school-calendar";
 
 /**
  * End-of-day ABSENT SWEEP — the engine that guarantees parents actually get
@@ -84,8 +85,15 @@ export async function runAbsentSweep(opts: {
   const presentSet = new Set(presentToday.map((p) => p.studentId));
   const missing = allStudents.filter((s) => !presentSet.has(s.id));
 
+  // Phase 10 — calendar gate: nobody is "absent" on a day their classroom
+  // wasn't expected to attend. Skipping here (instead of marking absent and
+  // filtering later) keeps the sweep's once-per-day stamp semantics clean.
+  const calendar = await loadSchoolCalendar();
+  const expected = missing.filter((s) => isSchoolDayForClassroom(calendar, now, s.classroomId ?? null));
+  const calendarSkipped = missing.length - expected.length;
+
   let smsQueued = 0;
-  for (const student of missing) {
+  for (const student of expected) {
     const [log] = await db
       .insert(attendanceLogsTable)
       .values({
@@ -114,15 +122,16 @@ export async function runAbsentSweep(opts: {
     await markRun(dayKey).catch((err) => logger.warn({ err }, "absent sweep last-run stamp failed"));
   }
 
-  if (missing.length > 0) {
+  if (expected.length > 0) {
     publishEvent("attendance.absent_sweep", {
-      markedAbsent: missing.length,
+      markedAbsent: expected.length,
       smsQueued,
       auto: !force,
       day: dayKey,
+      calendarSkipped,
     });
-    logger.info({ markedAbsent: missing.length, smsQueued, auto: !force }, "Absent sweep completed");
+    logger.info({ markedAbsent: expected.length, smsQueued, calendarSkipped, auto: !force }, "Absent sweep completed");
   }
 
-  return { markedAbsent: missing.length, smsQueued, students: missing.map((m) => ({ id: m.id, name: m.name })) };
+  return { markedAbsent: expected.length, smsQueued, students: expected.map((m) => ({ id: m.id, name: m.name })) };
 }

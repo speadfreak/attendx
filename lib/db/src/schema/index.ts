@@ -16,3 +16,4 @@ export * from "./gate";
 export * from "./gates";
 export * from "./fraud_signals";
 export * from "./attendance_escalations";
+export * from "./school_holidays";

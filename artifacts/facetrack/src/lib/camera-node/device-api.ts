@@ -80,11 +80,19 @@ export function extractPairToken(raw: string): string | null {
   if (/^https?:\/\//i.test(text) || text.includes("?") || text.includes("#")) {
     try {
       const url = new URL(text, origin);
+      // 1. Query params of the URL itself.
       const fromSearch = url.searchParams.get("pair") ?? url.searchParams.get("token");
       if (fromSearch && fromSearch.trim()) return fromSearch.trim();
+      // 2. Hash fragment — INCLUDING hash-router shapes like
+      //    `https://host/#/camera-node?pair=<token>` where the REAL query
+      //    lives inside the fragment (the pre-Phase-10 parser mis-parsed
+      //    these and returned the whole fragment path as the "token",
+      //    which the server then 401'd — the "scan pairing QR shows error"
+      //    report from hash-router deployments).
       const hash = url.hash.replace(/^#/, "");
       if (hash) {
-        const params = new URLSearchParams(hash.startsWith("pair=") || hash.includes("&") ? hash : `pair=${hash}`);
+        const queryPart = hash.includes("?") ? hash.slice(hash.indexOf("?") + 1) : hash.startsWith("pair=") || hash.includes("&") ? hash : `pair=${hash}`;
+        const params = new URLSearchParams(queryPart);
         const fromHash = params.get("pair") ?? params.get("token");
         if (fromHash && fromHash.trim()) return fromHash.trim();
       }
@@ -201,6 +209,15 @@ export interface DeviceCommand {
   value: unknown;
 }
 
+export interface CalendarHint {
+  dayKey: string;
+  weekday: string;
+  isHoliday: boolean;
+  holidayLabel: string | null;
+  sundayOff: boolean;
+  saturdayMode: "off" | "on" | "conditional";
+}
+
 export interface HeartbeatResponse {
   accepted: boolean;
   deviceId: string;
@@ -210,6 +227,8 @@ export interface HeartbeatResponse {
   serverTime: string;
   command: DeviceCommand | null;
   targetQuality: TargetQuality | null;
+  /** Phase 10 — school-calendar context for the "No school today" banner. */
+  calendar?: CalendarHint;
 }
 
 export function sendHeartbeat(token: string, body: HeartbeatBody): Promise<HeartbeatResponse> {

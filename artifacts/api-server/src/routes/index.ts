@@ -29,6 +29,7 @@ import opsConsoleRouter from "./ops-console";
 import hrRouter from "./hr";
 import escalationsRouter from "./escalations";
 import scanMetricsRouter from "./scan-metrics";
+import calendarRouter from "./calendar";
 
 const router: IRouter = Router();
 
@@ -62,5 +63,6 @@ router.use(opsConsoleRouter);
 router.use(hrRouter);
 router.use(escalationsRouter);
 router.use(scanMetricsRouter);
+router.use(calendarRouter);
 
 export default router;

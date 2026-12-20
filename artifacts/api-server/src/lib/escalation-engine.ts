@@ -6,6 +6,7 @@ import { enqueueJob } from "./jobs";
 import { publishEvent } from "./events";
 import { getSystemSettings, settingValue, setSystemSetting } from "./system-settings";
 import { getSmsTemplates, renderEscalationTemplate, DEFAULT_SMS_TEMPLATES } from "./sms-templates";
+import { loadSchoolCalendar, isSchoolDayForClassroom, type SchoolCalendar, dayKeyInTimezone } from "./school-calendar";
 
 /**
  * Phase 8 — CHRONIC ATTENDANCE ESCALATION ENGINE.
@@ -81,29 +82,77 @@ interface LatestEscalation {
 
 const COOLDOWN_MS = (days: number) => days * 24 * 60 * 60 * 1000;
 
+/**
+ * Phase 10 — collapse per-(student, local-day) rows into ONE status per day
+ * (worst wins: absent > late > present), and DROP every day the school
+ * calendar says wasn't a school day for that student's classroom.
+ *
+ * This is the phantom-absence fix: a student in a non-Saturday classroom can
+ * no longer accumulate Sunday/Saturday absences in their rolling window —
+ * those days never happened as far as escalation is concerned. It also
+ * purges the HISTORICAL bad data (pre-calendar Sunday records) from the
+ * counts without touching the rows themselves.
+ */
+function collapseSchoolDays(
+  rows: Array<{ studentId: number; markedAt: Date; status: string; classroomId: number | null }>,
+  calendar: SchoolCalendar,
+): { perStudent: Map<number, { absenceDays: number; lateDays: number; markedDays: number }>; dayStatuses: Map<number, Array<{ day: string; status: string }>> } {
+  const byStudentDay = new Map<number, Map<string, string>>();
+  for (const row of rows) {
+    const day = dayKeyInTimezone(row.markedAt, calendar.timezone);
+    if (!isSchoolDayForClassroom(calendar, day, row.classroomId)) continue; // phantom day → dropped
+    const days = byStudentDay.get(row.studentId) ?? new Map<string, string>();
+    const prev = days.get(day);
+    const worst =
+      prev === "absent" || row.status === "absent" ? "absent"
+        : prev === "late" || row.status === "late" ? "late"
+          : row.status || "present";
+    days.set(day, worst);
+    byStudentDay.set(row.studentId, days);
+  }
+  const perStudent = new Map<number, { absenceDays: number; lateDays: number; markedDays: number }>();
+  const dayStatuses = new Map<number, Array<{ day: string; status: string }>>();
+  for (const [studentId, days] of byStudentDay) {
+    const collapsed = Array.from(days.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(([day, status]) => ({ day, status }));
+    dayStatuses.set(studentId, collapsed);
+    let absenceDays = 0;
+    let lateDays = 0;
+    for (const d of collapsed) {
+      if (d.status === "absent") absenceDays++;
+      else if (d.status === "late") lateDays++;
+    }
+    perStudent.set(studentId, { absenceDays, lateDays, markedDays: collapsed.length });
+  }
+  return { perStudent, dayStatuses };
+}
+
 // ────────────────────────────────────────────────────────────────────
 // Rolling-window counts (one grouped query for the whole school)
 // ────────────────────────────────────────────────────────────────────
 
-async function loadRollingCounts(windowStart: Date): Promise<Map<number, RollingCounts>> {
+async function loadRollingCounts(windowStart: Date, calendar: SchoolCalendar): Promise<Map<number, RollingCounts>> {
   const rows = await db
     .select({
       studentId: attendanceLogsTable.studentId,
-      absences: sql<number>`SUM(CASE WHEN ${attendanceLogsTable.status} = 'absent' THEN 1 ELSE 0 END)`.mapWith(Number),
-      lates: sql<number>`SUM(CASE WHEN ${attendanceLogsTable.status} = 'late' THEN 1 ELSE 0 END)`.mapWith(Number),
-      marked: sql<number>`COUNT(*)`.mapWith(Number),
+      markedAt: attendanceLogsTable.markedAt,
+      status: attendanceLogsTable.status,
+      classroomId: attendanceLogsTable.classroomId,
     })
     .from(attendanceLogsTable)
-    .where(gte(attendanceLogsTable.markedAt, windowStart))
-    .groupBy(attendanceLogsTable.studentId);
+    .where(gte(attendanceLogsTable.markedAt, windowStart));
+
+  const { perStudent } = collapseSchoolDays(
+    rows.map((r) => ({ studentId: r.studentId, markedAt: r.markedAt, status: r.status, classroomId: r.classroomId ?? null })),
+    calendar,
+  );
 
   const map = new Map<number, RollingCounts>();
-  for (const row of rows) {
-    map.set(row.studentId, {
-      absenceCount: row.absences ?? 0,
-      lateCount: row.lates ?? 0,
-      markedCount: row.marked ?? 0,
-      attendanceRate: row.marked > 0 ? Math.round(((row.marked - row.absences) / row.marked) * 100) : null,
+  for (const [studentId, c] of perStudent) {
+    map.set(studentId, {
+      absenceCount: c.absenceDays,
+      lateCount: c.lateDays,
+      markedCount: c.markedDays,
+      attendanceRate: c.markedDays > 0 ? Math.round(((c.markedDays - c.absenceDays) / c.markedDays) * 100) : null,
     });
   }
   return map;
@@ -236,6 +285,7 @@ async function runImprovementPass(opts: {
   cooldownDays: number;
   templates: Awaited<ReturnType<typeof getSmsTemplates>>;
   now: Date;
+  calendar: SchoolCalendar;
 }): Promise<number> {
   const studentIds = Array.from(opts.candidates.keys());
   if (!studentIds.length) return 0;
@@ -246,17 +296,22 @@ async function runImprovementPass(opts: {
       studentId: attendanceLogsTable.studentId,
       status: attendanceLogsTable.status,
       markedAt: attendanceLogsTable.markedAt,
+      classroomId: attendanceLogsTable.classroomId,
     })
     .from(attendanceLogsTable)
     .where(and(gte(attendanceLogsTable.markedAt, since), sql`${attendanceLogsTable.status} IN ('present','late','absent')`));
 
-  const byStudent = new Map<number, Array<{ day: string; status: string }>>();
-  for (const row of rows) {
-    if (!opts.candidates.has(row.studentId)) continue;
-    const list = byStudent.get(row.studentId) ?? [];
-    list.push({ day: row.markedAt.toISOString().slice(0, 10), status: row.status });
-    byStudent.set(row.studentId, list);
-  }
+  // Phase 10: streaks are judged on SCHOOL days only — a healthy streak can
+  // never be broken or completed by a Sunday/Saturday phantom record.
+  const { dayStatuses } = collapseSchoolDays(
+    rows.filter((r) => opts.candidates.has(r.studentId)).map((r) => ({
+      studentId: r.studentId,
+      markedAt: r.markedAt,
+      status: r.status,
+      classroomId: r.classroomId ?? null,
+    })),
+    opts.calendar,
+  );
 
   let sent = 0;
   for (const [studentId, latest] of opts.candidates) {
@@ -265,16 +320,7 @@ async function runImprovementPass(opts: {
     // never a "good news" text the day after the notice went out. The
     // previous escalation needs a full cooldown window of age first.
     if (opts.now.getTime() - latest.triggerDate.getTime() < COOLDOWN_MS(opts.cooldownDays)) continue;
-    const days = (byStudent.get(studentId) ?? []).sort((a, b) => a.day.localeCompare(b.day));
-    // collapse duplicate day rows (keep the worst status of each day)
-    const dayMap = new Map<string, string>();
-    for (const d of days) {
-      const prev = dayMap.get(d.day);
-      dayMap.set(d.day, prev === "absent" ? "absent" : d.status);
-    }
-    const collapsed = Array.from(dayMap.entries())
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([day, status]) => ({ day, status }));
+    const collapsed = dayStatuses.get(studentId) ?? [];
     if (!hasHealthyStreak(collapsed, opts.streakDays)) continue;
 
     const [student] = await db
@@ -318,18 +364,23 @@ async function loadRollingCountsForStudent(studentId: number, windowDays: number
   const start = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000);
   const rows = await db
     .select({
-      absences: sql<number>`SUM(CASE WHEN ${attendanceLogsTable.status} = 'absent' THEN 1 ELSE 0 END)`.mapWith(Number),
-      lates: sql<number>`SUM(CASE WHEN ${attendanceLogsTable.status} = 'late' THEN 1 ELSE 0 END)`.mapWith(Number),
-      marked: sql<number>`COUNT(*)`.mapWith(Number),
+      markedAt: attendanceLogsTable.markedAt,
+      status: attendanceLogsTable.status,
+      classroomId: attendanceLogsTable.classroomId,
     })
     .from(attendanceLogsTable)
     .where(and(sql`${attendanceLogsTable.studentId} = ${studentId}`, gte(attendanceLogsTable.markedAt, start)));
-  const row = rows[0];
+  const calendar = await loadSchoolCalendar();
+  const { perStudent } = collapseSchoolDays(
+    rows.map((r) => ({ studentId, markedAt: r.markedAt, status: r.status, classroomId: r.classroomId ?? null })),
+    calendar,
+  );
+  const c = perStudent.get(studentId) ?? { absenceDays: 0, lateDays: 0, markedDays: 0 };
   return {
-    absenceCount: row?.absences ?? 0,
-    lateCount: row?.lates ?? 0,
-    markedCount: row?.marked ?? 0,
-    attendanceRate: row && row.marked > 0 ? Math.round(((row.marked - row.absences) / row.marked) * 100) : null,
+    absenceCount: c.absenceDays,
+    lateCount: c.lateDays,
+    markedCount: c.markedDays,
+    attendanceRate: c.markedDays > 0 ? Math.round(((c.markedDays - c.absenceDays) / c.markedDays) * 100) : null,
   };
 }
 
@@ -430,6 +481,8 @@ export async function runEscalationSweep(opts: {
   };
   const templates = await getSmsTemplates();
   const windowStart = new Date(now.getTime() - cfg.rollingWindowDays * 24 * 60 * 60 * 1000);
+  // Phase 10 — one calendar load drives every school-day decision below.
+  const calendar = await loadSchoolCalendar();
 
   const students = await db
     .select({
@@ -440,7 +493,7 @@ export async function runEscalationSweep(opts: {
     })
     .from(studentsTable);
 
-  const [counts, latestMap] = await Promise.all([loadRollingCounts(windowStart), loadLatestEscalations()]);
+  const [counts, latestMap] = await Promise.all([loadRollingCounts(windowStart, calendar), loadLatestEscalations()]);
 
   const improvementCandidates = new Map<number, LatestEscalation>();
   const firedIds: Array<{ id: number; tier: number }> = [];
@@ -516,6 +569,7 @@ export async function runEscalationSweep(opts: {
       cooldownDays: cfg.escalationCooldownDays,
       templates,
       now,
+      calendar,
     });
   }
 

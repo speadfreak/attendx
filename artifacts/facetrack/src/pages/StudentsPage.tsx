@@ -384,6 +384,30 @@ function StudentDetailDrawer({
     queryFn: () => api.studentSummary(student.id),
   });
 
+  // Phase 10 — school calendar drives the "Saturday class" badge and strips
+  // non-school days (Sundays / holidays / non-Saturday-class Saturdays) from
+  // this student's heatmap so the cells only show REAL school days.
+  const { data: calendar } = useQuery({
+    queryKey: ["school-calendar"],
+    queryFn: () => api.schoolCalendar(),
+    staleTime: 60_000,
+  });
+  const isSaturdayStudent = Boolean(
+    calendar && summary?.student.classroomId != null && calendar.saturdayClassroomIds.includes(summary.student.classroomId),
+  );
+  const calendarDayOk = (day: string): boolean => {
+    if (!calendar) return true; // calendar not loaded yet — don't hide data
+    if (calendar.holidays.some((h) => h.date === day)) return false;
+    const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
+    if (dow === 0) return false;
+    if (dow === 6) {
+      if (calendar.operatingDays.saturday === false) return false;
+      if (calendar.operatingDays.saturday === "conditional") return isSaturdayStudent;
+    }
+    return true;
+  };
+  const drawerHeatmap = (summary?.heatmap ?? []).filter((d) => calendarDayOk(d.day));
+
   const issueBadge = async () => {
     setBusy(true);
     try {
@@ -481,7 +505,14 @@ function StudentDetailDrawer({
               {student.name.charAt(0)}
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground/85 truncate">{student.name}</p>
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground/85 truncate">
+                {student.name}
+                {isSaturdayStudent && (
+                  <span className="inline-flex shrink-0 items-center rounded border border-emerald-400/40 bg-emerald-400/10 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-200">
+                    Saturday class
+                  </span>
+                )}
+              </p>
               <p className="text-[10px] text-foreground/35 font-mono">
                 {student.studentId} — {student.classroomName ?? "no classroom"}
                 {student.stream ? ` — ${student.stream === "natural" ? "Natural" : "Social"}` : ""}
@@ -602,7 +633,7 @@ function StudentDetailDrawer({
               <div>
                 <p className="text-[10px] text-foreground/35 mb-2">Attendance heatmap — last 90 days</p>
                 <GlowCard variant="gradient" className="p-4">
-                  <CalendarHeatmap days={summary.heatmap} weeks={13} />
+                  <CalendarHeatmap days={drawerHeatmap} weeks={13} />
                 </GlowCard>
               </div>
 

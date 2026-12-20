@@ -41,7 +41,8 @@ export interface LiveEvent {
     // Phase 9: live scan-speed metrics + auto-healer actions
     | "scan.metrics"
     | "scan.healed"
-    | "scan.drift";
+    | "scan.drift"
+    | "calendar.updated";
   payload: Record<string, unknown>;
   at: string;
 }

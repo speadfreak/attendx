@@ -12,6 +12,7 @@ import {
 } from "@workspace/api-zod";
 import { publishEvent } from "../lib/events";
 import { requireAuth, requireStaff, requireAdminLevel } from "../lib/auth";
+import { isSchoolDay } from "../lib/school-calendar";
 
 const router = Router();
 
@@ -166,6 +167,14 @@ router.post("/attendance", requireStaff, async (req, res): Promise<void> => {
   const [student] = await db.select().from(studentsTable).where(eq(studentsTable.id, parsed.data.studentId));
   if (!student) {
     res.status(404).json({ error: "Student not found" });
+    return;
+  }
+
+  // Phase 10 — calendar gate: never record attendance on a day this
+  // classroom wasn't expected to attend (Sundays for everyone; Saturdays
+  // for classrooms without Saturday classes; declared holidays).
+  if (!(await isSchoolDay(new Date(), student.classroomId))) {
+    res.status(422).json({ error: "No classes scheduled for this classroom today", code: "non_school_day" });
     return;
   }
 

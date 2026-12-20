@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, type HeatmapReport, type ReportSummary, type EscalationCase, type EscalationSummary, type ScanQualityReport } from "@/lib/api";
+import { api, type HeatmapReport, type ReportSummary, type EscalationCase, type EscalationSummary, type ScanQualityReport, type SaturdayAttendanceResponse } from "@/lib/api";
 import { GlowCard, SectionTitle, StatusBadge, MeshBackground, GlowEmpty, StatusDot } from "@/components/gx/Primitives";
 import { ChartSkeleton, GlowSkeleton } from "@/components/gx/Skeletons";
 import { MiniStatusStrip } from "@/components/gx/CalendarHeatmap";
 import { useToast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
-import { Download, Filter, FileText, Flame, Printer, Loader2, TrendingUp, AlertTriangle, RefreshCw, CheckCircle2, Camera } from "lucide-react";
+import { Download, Filter, FileText, Flame, Printer, Loader2, TrendingUp, AlertTriangle, RefreshCw, CheckCircle2, Camera, CalendarDays,
+} from "lucide-react";
 import { format } from "date-fns";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
@@ -18,7 +19,7 @@ import autoTable from "jspdf-autotable";
  * (per-classroom, per-student drill-down), and the branded "insane" PDF export.
  */
 
-type Tab = "records" | "heatmap" | "insights" | "escalations";
+type Tab = "records" | "heatmap" | "insights" | "escalations" | "saturday";
 
 const BASE = import.meta.env.BASE_URL ?? "/";
 
@@ -316,6 +317,13 @@ export default function ReportsPage() {
     enabled: tab === "heatmap",
   });
 
+  // ── Phase 10: Saturday Attendance (only has_saturday_class classrooms) ──
+  const { data: saturday, isLoading: saturdayLoading, refetch: refetchSaturday } = useQuery<SaturdayAttendanceResponse>({
+    queryKey: ["saturday-attendance"],
+    queryFn: () => api.saturdayAttendance(8),
+    enabled: tab === "saturday",
+  });
+
   const weekAgo = useMemo(() => new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10), []);
   const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const { data: summary, isLoading: summaryLoading, isError: summaryError, error: summaryErr, refetch: refetchSummary } = useQuery<ReportSummary>({
@@ -436,6 +444,7 @@ export default function ReportsPage() {
         <div className="flex items-center gap-1 p-1 rounded-xl bg-muted border border-foreground/10 w-fit flex-wrap">
           {([
             { id: "records", label: "Daily records", icon: FileText },
+            { id: "saturday", label: "Saturday classes", icon: CalendarDays },
             { id: "heatmap", label: "Confidence heatmap", icon: Flame },
             { id: "escalations", label: "Escalations", icon: AlertTriangle },
             { id: "insights", label: "Insights", icon: TrendingUp },
@@ -706,7 +715,93 @@ export default function ReportsPage() {
         )}
 
         {/* ── HEATMAP TAB ── */}
-        {tab === "heatmap" && (
+                {/* ── SATURDAY CLASSES TAB (Phase 10) ── */}
+        {tab === "saturday" && (
+          <div className="space-y-4">
+            {!saturdayLoading && saturday && saturday.classrooms.length === 0 ? (
+              <GlowCard className="p-6">
+                <GlowEmpty
+                  icon={<CalendarDays size={22} />}
+                  title="No Saturday classes configured"
+                  hint="Enable Saturday class on any classroom (Classrooms page → Saturday class ON) and this report fills in automatically."
+                />
+              </GlowCard>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <GlowCard className="p-4">
+                    <p className="text-[10px] text-foreground/35 uppercase tracking-wider">Present (Sat)</p>
+                    <p className="text-xl font-bold text-emerald-400 mt-1">{saturday?.totals.present ?? "--"}</p>
+                  </GlowCard>
+                  <GlowCard className="p-4">
+                    <p className="text-[10px] text-foreground/35 uppercase tracking-wider">Late (Sat)</p>
+                    <p className="text-xl font-bold text-amber-400 mt-1">{saturday?.totals.late ?? "--"}</p>
+                  </GlowCard>
+                  <GlowCard className="p-4">
+                    <p className="text-[10px] text-foreground/35 uppercase tracking-wider">Absent (Sat)</p>
+                    <p className="text-xl font-bold text-red-400 mt-1">{saturday?.totals.absent ?? "--"}</p>
+                  </GlowCard>
+                  <GlowCard className="p-4">
+                    <p className="text-[10px] text-foreground/35 uppercase tracking-wider">Saturday rate</p>
+                    <p className="text-xl font-bold text-foreground/85 mt-1">{saturday?.totals.attendanceRate != null ? `${saturday.totals.attendanceRate}%` : "--"}</p>
+                  </GlowCard>
+                </div>
+
+                <GlowCard className="p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <p className="text-sm font-semibold text-foreground/85 flex items-center gap-2">
+                      <CalendarDays size={14} className="text-purple-400" /> Per-classroom Saturday breakdown
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void refetchSaturday()}
+                      className="st-badge st-badge-slate cursor-pointer"
+                      aria-label="Refresh Saturday report"
+                    >
+                      <RefreshCw size={11} className="mr-1" /> Refresh
+                    </button>
+                  </div>
+                  {saturdayLoading ? (
+                    <GlowSkeleton className="h-40" />
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs">
+                        <thead>
+                          <tr className="text-left text-foreground/35 border-b border-foreground/10">
+                            <th className="py-2 pr-3 font-medium">Classroom</th>
+                            <th className="py-2 pr-3 font-medium text-right">Present</th>
+                            <th className="py-2 pr-3 font-medium text-right">Late</th>
+                            <th className="py-2 pr-3 font-medium text-right">Absent</th>
+                            <th className="py-2 pr-3 font-medium text-right">Rate</th>
+                            <th className="py-2 pr-3 font-medium text-right">Avg confidence</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {(saturday?.classrooms ?? []).map((c) => (
+                            <tr key={c.classroomId} className="border-b border-foreground/5 hover:bg-purple-500/[0.04]">
+                              <td className="py-2 pr-3 text-foreground/80 font-medium">{c.classroomName}</td>
+                              <td className="py-2 pr-3 text-right text-emerald-400">{c.present}</td>
+                              <td className="py-2 pr-3 text-right text-amber-400">{c.late}</td>
+                              <td className="py-2 pr-3 text-right text-red-400">{c.absent}</td>
+                              <td className="py-2 pr-3 text-right text-foreground/70">{c.attendanceRate != null ? `${c.attendanceRate}%` : "--"}</td>
+                              <td className="py-2 pr-3 text-right text-foreground/50 font-mono">{c.avgConfidence != null ? `${Math.round(c.avgConfidence * 100)}%` : "--"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                  <p className="mt-3 text-[10px] text-foreground/35">
+                    Scoped to classrooms with Saturday classes enabled — weekday trends stay unmixed.
+                    {saturday && saturday.saturdays.length > 0 ? ` Recent Saturday sessions: ${saturday.saturdays.slice(0, 4).join(", ")}.` : ""}
+                  </p>
+                </GlowCard>
+              </>
+            )}
+          </div>
+        )}
+
+{tab === "heatmap" && (
           <GlowCard variant="gradient" className="p-5">
             <div className="flex items-center justify-between mb-4">
               <div>

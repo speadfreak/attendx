@@ -41,6 +41,7 @@ import type {
   GateAlertDetail, GateAlertRow, GateSensorEvent, GateVerdict,
 } from "@/lib/api";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SchoolCalendarPanel } from "@/components/SchoolCalendarPanel";
 import { SmsHealthCard } from "@/components/SmsHealthCard";
 import { GatewayManager } from "@/components/ops/GatewayManager";
 import { RecoveryCenter } from "@/components/ops/RecoveryCenter";
@@ -983,6 +984,9 @@ export default function OperationsPage() {
                 {settingsMutation.isError && <p className="text-xs text-rose-300">Settings update failed. Current server values are unchanged.</p>}
               </form>}
         </article>
+
+        {/* Phase 10 — School Calendar: weekly pattern + holiday declarations */}
+        <SchoolCalendarPanel />
       </section>
 
       {/* ── Notification backbone: gateways, recovery, reach, terminal ── */}

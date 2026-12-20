@@ -10,6 +10,7 @@ import { writeAudit } from "../lib/audit";
 import { publishEvent } from "../lib/events";
 import { getArrivalRules, resolveArrivalStatus, localDayBounds } from "../lib/attendance-rules";
 import { evaluateGeofence, gateForTerminal } from "../lib/gates";
+import { isSchoolDay } from "../lib/school-calendar";
 import { analyzeScanForFraud, recordGeofenceViolation } from "../lib/fraud";
 import { logger } from "../lib/logger";
 
@@ -456,6 +457,21 @@ async function processScanCore(input: ScanCoreInput): Promise<ScanCoreOutput> {
   if (!student) {
     await logScan("student-gone", sid, issue.id, null, {}, { gateId: gate?.gateId ?? null, latitude: input.latitude ?? null, longitude: input.longitude ?? null, accuracy: input.accuracy ?? null, nonce: input.nonce });
     return { httpCode: 404, payload: { ok: false, result: "student-gone", message: "Student record missing." } };
+  }
+
+  // 4b. Phase 10 — calendar gate: a badge scanned on a day that classroom
+  //     has no school gets a clear, honest verdict (NOT a silent commit).
+  if (!(await isSchoolDay(now, student.classroomId))) {
+    await logScan("no-school", sid, issue.id, null, {}, { gateId: gate?.gateId ?? null, latitude: input.latitude ?? null, longitude: input.longitude ?? null, accuracy: input.accuracy ?? null, nonce: input.nonce });
+    publishEvent("qr.scan", { result: "no-school", terminalId, studentId: sid, studentName: student.name });
+    return {
+      httpCode: 409,
+      payload: {
+        ok: false,
+        result: "no-school",
+        message: "No classes scheduled for this classroom today.",
+      },
+    };
   }
 
   // 5. Duplicate protection — one attendance per badge per SCHOOL day

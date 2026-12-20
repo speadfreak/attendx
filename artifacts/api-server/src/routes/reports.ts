@@ -2,12 +2,40 @@ import { Router } from "express";
 import { db, attendanceLogsTable, studentsTable, classroomsTable, faceEncodingsTable, matchReviewsTable, jobsTable } from "@workspace/db";
 import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { requireAuth } from "../lib/auth";
+import { loadSchoolCalendar, isSchoolDayForClassroom, type SchoolCalendar } from "../lib/school-calendar";
 
 /**
  * Reports & analytics endpoints powering the heatmap sub-page, PDF export
  * summaries and drill-downs.
  */
 const router = Router();
+
+/**
+ * Phase 10 — heatmap grid shows only REAL school days. Sunday (and any
+ * declared holiday) never appears; a Saturday appears only when at least
+ * one classroom runs Saturday classes. Per-student day cells for a
+ * classroom WITHOUT Saturday classes drop Saturdays entirely — not absent,
+ * not present, just not a column.
+ */
+function filterHeatmapToSchoolDays(
+  calendar: SchoolCalendar,
+  daysGrid: string[],
+  rows: Array<{ classroomId: number | null; days: Record<string, unknown> }>,
+): { days: string[]; rows: Array<{ classroomId: number | null; days: Record<string, unknown> }> } {
+  const anySaturday = calendar.saturdayClassroomIds.size > 0;
+  const keptDays = daysGrid.filter((day) => {
+    const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
+    return !calendar.holidays.has(day) && dow !== 0 && (dow !== 6 || anySaturday);
+  });
+  const filtered = rows.map((row) => {
+    const days: Record<string, unknown> = {};
+    for (const [day, value] of Object.entries(row.days)) {
+      if (isSchoolDayForClassroom(calendar, day, row.classroomId)) days[day] = value;
+    }
+    return { classroomId: row.classroomId, days };
+  });
+  return { days: keptDays, rows: filtered };
+}
 
 function dayBounds(dateStr: string): { start: Date; end: Date } {
   const start = new Date(dateStr);
@@ -63,7 +91,6 @@ router.get("/reports/heatmap", requireAuth, async (req, res): Promise<void> => {
     d.setDate(d.getDate() - i);
     days_grid.push(d.toISOString().slice(0, 10));
   }
-
   // map: studentId -> { day -> {status, confidence} }
   const byStudent = new Map<number, { name: string; classroomId: number | null; days: Record<string, { status: string; confidence: number | null; method: string }> }>();
   for (const s of allStudents) {
@@ -105,7 +132,23 @@ router.get("/reports/heatmap", requireAuth, async (req, res): Promise<void> => {
     };
   });
 
-  res.json({ days: days_grid, rows });
+  // Phase 10 — strip non-school days from the grid AND from each student's
+  // day cells (counts recomputed AFTER the strip, so phantom days never
+  // inflate absence tallies in the heatmap either).
+  const calendar = await loadSchoolCalendar();
+  const stripped = filterHeatmapToSchoolDays(calendar, days_grid, rows.map((r) => ({ classroomId: r.classroomId, days: r.days as Record<string, unknown> })));
+  const dayByKey = new Map(stripped.rows.map((r) => [r.classroomId, r.days]));
+  const finalRows = rows.map((r) => {
+    const days = dayByKey.get(r.classroomId) as Record<string, { status: string; confidence: number | null; method: string }> | undefined;
+    const values = Object.values(days ?? {});
+    const presentCount = values.filter((d) => d.status === "present").length;
+    const lateCount = values.filter((d) => d.status === "late").length;
+    const absentCount = values.filter((d) => d.status === "absent").length;
+    const marked = presentCount + lateCount;
+    return { ...r, presentCount, lateCount, absentCount, markedDays: presentCount + lateCount + absentCount, attendanceRate: marked > 0 ? presentCount / marked : null, days: days ?? {} };
+  });
+
+  res.json({ days: stripped.days, rows: finalRows });
 });
 
 // ── Report summary (PDF export data): school-wide + per-classroom ─
@@ -292,6 +335,103 @@ router.get("/reports/scan-quality", requireAuth, async (req, res): Promise<void>
   })).sort((a, b) => b.batches - a.batches);
 
   res.json({ days, devices, totalBatches: rows.length });
+});
+
+// ── Phase 10 — Saturday Attendance report ─────────────────────────────
+// Scoped AUTOMATICALLY to classrooms with has_saturday_class = true. A
+// separate view, not mixed into weekday trends: Saturday sessions involve
+// a different student population, and mixing would skew weekday averages.
+router.get("/reports/saturday-attendance", requireAuth, async (req, res): Promise<void> => {
+  const weeks = Math.min(26, Math.max(2, Number(req.query.weeks ?? 8)));
+  const calendar = await loadSchoolCalendar();
+
+  const saturdayClassrooms = await db
+    .select({ id: classroomsTable.id, name: classroomsTable.name, grade: classroomsTable.grade, section: classroomsTable.section, stream: classroomsTable.stream })
+    .from(classroomsTable)
+    .where(eq(classroomsTable.hasSaturdayClass, true));
+
+  // Recent REAL Saturday school days: Saturdays inside the window, minus
+  // declared holidays (a holiday Saturday is still not a school day).
+  const saturdays: string[] = [];
+  for (let i = weeks * 7; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const dayKey = d.toISOString().slice(0, 10);
+    if (new Date(`${dayKey}T12:00:00Z`).getUTCDay() === 6 && !calendar.holidays.has(dayKey)) saturdays.push(dayKey);
+  }
+
+  const windowStart = new Date(`${saturdays[0] ?? new Date().toISOString().slice(0, 10)}T00:00:00`);
+  const windowEnd = new Date();
+  windowEnd.setHours(23, 59, 59, 999);
+
+  const saturdayStartTimes = saturdays.map((day) => new Date(`${day}T00:00:00`).getTime());
+  const saturdayEndTimes = saturdays.map((day) => new Date(`${day}T23:59:59.999`).getTime());
+
+  const logs = await db
+    .select({
+      studentId: attendanceLogsTable.studentId,
+      classroomId: attendanceLogsTable.classroomId,
+      status: attendanceLogsTable.status,
+      confidence: attendanceLogsTable.confidence,
+      markedAt: attendanceLogsTable.markedAt,
+    })
+    .from(attendanceLogsTable)
+    .where(and(gte(attendanceLogsTable.markedAt, windowStart), lte(attendanceLogsTable.markedAt, windowEnd)));
+
+  const isSaturdayRecord = (at: Date): boolean => {
+    const t = at.getTime();
+    return saturdayStartTimes.some((start, i) => t >= start && t <= saturdayEndTimes[i]);
+  };
+
+  const classroomIds = new Set(saturdayClassrooms.map((c) => c.id));
+  const perClassroom = new Map<number, { present: number; late: number; absent: number; confidenceSum: number; confidenceN: number }>();
+  for (const log of logs) {
+    if (log.classroomId === null || !classroomIds.has(log.classroomId)) continue;
+    if (!isSaturdayRecord(log.markedAt)) continue;
+    const entry = perClassroom.get(log.classroomId) ?? { present: 0, late: 0, absent: 0, confidenceSum: 0, confidenceN: 0 };
+    if (log.status === "present") entry.present++;
+    else if (log.status === "late") entry.late++;
+    else if (log.status === "absent") entry.absent++;
+    if (log.confidence != null) {
+      entry.confidenceSum += log.confidence;
+      entry.confidenceN += 1;
+    }
+    perClassroom.set(log.classroomId, entry);
+  }
+
+  const rows = saturdayClassrooms.map((c) => {
+    const e = perClassroom.get(c.id) ?? { present: 0, late: 0, absent: 0, confidenceSum: 0, confidenceN: 0 };
+    const marked = e.present + e.late + e.absent;
+    return {
+      classroomId: c.id,
+      classroomName: c.name,
+      grade: c.grade,
+      section: c.section,
+      stream: c.stream,
+      present: e.present,
+      late: e.late,
+      absent: e.absent,
+      marked,
+      attendanceRate: marked > 0 ? Math.round((e.present / marked) * 100) : null,
+      avgConfidence: e.confidenceN > 0 ? Math.round((e.confidenceSum / e.confidenceN) * 1000) / 1000 : null,
+    };
+  });
+
+  const totals = rows.reduce(
+    (acc, r) => ({ present: acc.present + r.present, late: acc.late + r.late, absent: acc.absent + r.absent }),
+    { present: 0, late: 0, absent: 0 },
+  );
+  const totalMarked = totals.present + totals.late + totals.absent;
+
+  res.json({
+    saturdays: saturdays.slice(-12).reverse(),
+    classrooms: rows,
+    totals: {
+      ...totals,
+      attendanceRate: totalMarked > 0 ? Math.round((totals.present / totalMarked) * 100) : null,
+      weeksCovered: weeks,
+    },
+  });
 });
 
 export default router;

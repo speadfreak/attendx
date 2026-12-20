@@ -17,6 +17,7 @@ import { enqueueAttendanceSms, enqueueJob } from "../lib/jobs";
 import { publishEvent } from "../lib/events";
 import { writeAudit } from "../lib/audit";
 import { recordDeviceOutcome, checkConfidenceDrift } from "../lib/drift";
+import { loadSchoolCalendar, isSchoolDayForClassroom } from "../lib/school-calendar";
 
 const router = Router();
 const descriptorSchema = z.array(z.number().finite()).length(128);
@@ -214,6 +215,12 @@ router.post("/attendance/bulk-match", requirePiToken, async (req, res): Promise<
     .filter(([, value]) => value.count >= CONSENSUS_MIN)
     .map(([studentId, value]) => ({ studentId, confidence: value.confidence }));
   const now = new Date();
+  // Phase 10 — ONE calendar load for the whole batch: commits and review
+  // entries for classrooms with no school today are skipped, not recorded.
+  const calendar = await loadSchoolCalendar();
+  const isSchoolDayFor = (classroomId: number | null | undefined): boolean =>
+    isSchoolDayForClassroom(calendar, now, classroomId ?? null);
+  let nonSchoolDaySkipped = 0;
   const { startUtc: startOfDay } = localDayBounds(now, rules.timezone);
   const result: Array<{
     studentId: number;
@@ -241,6 +248,11 @@ router.post("/attendance/bulk-match", requirePiToken, async (req, res): Promise<
   for (const candidate of confirmed) {
     const student = studentById.get(candidate.studentId);
     if (!student) continue;
+    const targetClassroom = parsed.data.classroomId ?? student.classroomId;
+    if (!isSchoolDayFor(targetClassroom)) {
+      nonSchoolDaySkipped++;
+      continue;
+    }
     const existingId = alreadyMarked.get(candidate.studentId);
     if (existingId) {
       result.push({
@@ -255,7 +267,7 @@ router.post("/attendance/bulk-match", requirePiToken, async (req, res): Promise<
     const status = resolveArrivalStatus(now, rules);
     const [attendance] = await db.insert(attendanceLogsTable).values({
       studentId: student.id,
-      classroomId: parsed.data.classroomId ?? student.classroomId,
+      classroomId: targetClassroom,
       status,
       method: "face",
       source: "gate-camera",
@@ -292,6 +304,10 @@ router.post("/attendance/bulk-match", requirePiToken, async (req, res): Promise<
     if (alreadyMarked.has(studentId)) continue;
     const student = studentById.get(studentId);
     if (!student) continue;
+    if (!isSchoolDayFor(parsed.data.classroomId ?? student.classroomId)) {
+      nonSchoolDaySkipped++;
+      continue;
+    }
     await db.insert(matchReviewsTable).values({
       studentId,
       classroomId: candidate.classroomId,

@@ -56,9 +56,55 @@ export const DEFAULT_SYSTEM_SETTINGS = {
   // Two detected faces whose boxes overlap with IoU above this are treated
   // as contested (occlusion/crowding) → routed to review, never guessed.
   bulkOverlapIouLimit: 0.55,
+  // ── Phase 10: school calendar (weekly operating pattern) ──────────
+  // Sunday is globally OFF for everyone. Saturday is "conditional": it is a
+  // school day ONLY for classrooms with has_saturday_class = true. All other
+  // weekdays default on. Stored as JSON under key schoolOperatingDays.
+  schoolOperatingDays: {
+    sunday: false,
+    monday: true,
+    tuesday: true,
+    wednesday: true,
+    thursday: true,
+    friday: true,
+    saturday: "conditional" as boolean | "conditional",
+  },
 };
 
 export type FanMode = "auto" | "on" | "off";
+
+/** Weekly operating-days pattern — Phase 10 school calendar. */
+export interface OperatingDays {
+  sunday: boolean;
+  monday: boolean;
+  tuesday: boolean;
+  wednesday: boolean;
+  thursday: boolean;
+  friday: boolean;
+  /** boolean, or "conditional" (school day only for has_saturday_class rooms). */
+  saturday: boolean | "conditional";
+}
+
+const WEEKDAY_KEYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"] as const;
+
+function normalizedOperatingDays(raw: string | undefined): OperatingDays {
+  const days: OperatingDays = { ...DEFAULT_SYSTEM_SETTINGS.schoolOperatingDays };
+  if (!raw) return days;
+  try {
+    const parsed = JSON.parse(raw) as Partial<Record<(typeof WEEKDAY_KEYS)[number], unknown>>;
+    for (const key of WEEKDAY_KEYS) {
+      const value = parsed[key];
+      if (key === "saturday") {
+        days.saturday = value === "conditional" ? "conditional" : value === true;
+      } else {
+        days[key] = value === true;
+      }
+    }
+  } catch {
+    /* corrupt JSON → defaults */
+  }
+  return days;
+}
 
 export function hhmmToMinutes(value: string): number | null {
   const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
@@ -141,6 +187,7 @@ export async function getSystemSettings() {
   const weeklyDigestDay = normalizedInt(values.get("weeklyDigestDay"), DEFAULT_SYSTEM_SETTINGS.weeklyDigestDay, 0, 6);
   const bulkMinConsecutiveFrames = normalizedInt(values.get("bulkMinConsecutiveFrames"), DEFAULT_SYSTEM_SETTINGS.bulkMinConsecutiveFrames, 1, 5);
   const bulkOverlapIouLimit = normalizedPct(values.get("bulkOverlapIouLimit"), DEFAULT_SYSTEM_SETTINGS.bulkOverlapIouLimit, 0.3, 0.95);
+  const schoolOperatingDays = normalizedOperatingDays(values.get("schoolOperatingDays"));
   const latestUpdate = rows.reduce<Date | null>(
     (latest, row) => (!latest || row.updatedAt > latest ? row.updatedAt : latest),
     null,
@@ -173,6 +220,7 @@ export async function getSystemSettings() {
     weeklyDigestDay,
     bulkMinConsecutiveFrames,
     bulkOverlapIouLimit,
+    schoolOperatingDays,
     updatedAt: latestUpdate?.toISOString() ?? null,
   };
 }

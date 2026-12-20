@@ -4,6 +4,7 @@ import { and, count, desc, eq, gte, inArray, lte, notLike, sql } from "drizzle-o
 import { requireAuth } from "../lib/auth";
 import { absenceRiskSummary } from "../lib/risk";
 import { getArrivalRules, minutesSinceMidnight } from "../lib/attendance-rules";
+import { loadSchoolCalendar, isSchoolDayForClassroom, dayKeyInTimezone } from "../lib/school-calendar";
 import { runAbsentSweep } from "../lib/absent-sweep";
 import { logger } from "../lib/logger";
 
@@ -245,10 +246,25 @@ router.get("/dashboard/attendance-trend", requireAuth, async (req, res): Promise
   if (range === "month") days = 30;
   else if (range === "week") days = 7;
   else if (range === "today") days = 1;
+
+  // Phase 10 — non-school days are NOT data points. A Sunday always shows
+  // a fake "0% attendance" dip; a Saturday does too UNLESS at least one
+  // classroom runs Saturday classes. Those days are omitted from the trend
+  // entirely (frontend renders a continuous line between real school days).
+  const calendar = await loadSchoolCalendar();
+  const anySaturdayClass = calendar.saturdayClassroomIds.size > 0;
+
   const trend = [];
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date();
     d.setDate(d.getDate() - i);
+    // School-wide day: not a holiday, not a Sunday, and Saturday only when
+    // at least one classroom runs Saturday classes.
+    const dayKey = dayKeyInTimezone(d, calendar.timezone);
+    const dow = new Date(`${dayKey}T12:00:00Z`).getUTCDay(); // 0=Sun..6=Sat
+    const isSchoolWideDay = !calendar.holidays.has(dayKey) && dow !== 0 && (dow !== 6 || anySaturdayClass);
+    if (range !== "today" && !isSchoolWideDay) continue;
+
     const start = new Date(d);
     start.setHours(0, 0, 0, 0);
     const end = new Date(d);

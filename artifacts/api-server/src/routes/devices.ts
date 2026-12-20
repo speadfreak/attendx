@@ -6,6 +6,7 @@ import { z } from "zod/v4";
 import { requireAuth } from "../lib/auth";
 import { hashPiToken, requireDeviceToken, type PiAuthenticatedRequest } from "../lib/pi-auth";
 import { pairDevice, deviceOnline, recordDeviceUptime, TOKEN_LIFETIME_MS } from "../lib/devices";
+import { loadSchoolCalendar, calendarSummary } from "../lib/school-calendar";
 import { writeAudit } from "../lib/audit";
 import { publishEvent } from "../lib/events";
 import type { Request } from "express";
@@ -378,6 +379,10 @@ router.post("/devices/heartbeat", requireDeviceToken, async (req, res): Promise<
     serverTime: now.toISOString(),
     command,
     targetQuality: row.targetQuality,
+    // Phase 10 — calendar context so the kiosk can show an honest
+    // "No school today" banner instead of operators wondering why the
+    // gate rejects everyone.
+    calendar: calendarSummary(await loadSchoolCalendar(), now),
   });
 });
 

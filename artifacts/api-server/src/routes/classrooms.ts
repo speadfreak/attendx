@@ -14,6 +14,14 @@ import { writeAudit } from "../lib/audit";
 
 const router = Router();
 
+// Phase 10 — has_saturday_class rides OUTSIDE the generated zod bodies
+// (api-zod is orval-generated from the OpenAPI spec), so it is parsed
+// explicitly from the raw body and merged into the write here.
+function saturdayFlagFrom(body: unknown): boolean | undefined {
+  const v = (body as { hasSaturdayClass?: unknown } | null)?.hasSaturdayClass;
+  return typeof v === "boolean" ? v : undefined;
+}
+
 // ── Phase 8: structured grade/section/stream validation ─────────
 // grade   : 9..12 or null (legacy free-form rooms stay legal)
 // section : single letter from SECTION_LETTERS (A..Q minus F) or null
@@ -144,6 +152,7 @@ router.get("/classrooms", requireAuth, async (_req, res): Promise<void> => {
       grade: classroomsTable.grade,
       section: classroomsTable.section,
       stream: classroomsTable.stream,
+      hasSaturdayClass: classroomsTable.hasSaturdayClass,
       createdAt: classroomsTable.createdAt,
       studentCount: count(studentsTable.id),
     })
@@ -160,6 +169,7 @@ router.get("/classrooms", requireAuth, async (_req, res): Promise<void> => {
     grade: r.grade ?? null,
     section: r.section ?? null,
     stream: r.stream ?? null,
+    hasSaturdayClass: r.hasSaturdayClass,
     studentCount: Number(r.studentCount),
     createdAt: r.createdAt.toISOString(),
   })));
@@ -182,7 +192,11 @@ router.post("/classrooms", requireAuth, async (req, res): Promise<void> => {
   }
   const [classroom] = await db
     .insert(classroomsTable)
-    .values({ ...parsed.data, ...normalizeSectionFields(structured.data) })
+    .values({
+      ...parsed.data,
+      ...normalizeSectionFields(structured.data),
+      ...(saturdayFlagFrom(req.body) !== undefined ? { hasSaturdayClass: saturdayFlagFrom(req.body) } : {}),
+    })
     .returning();
   res.status(201).json({
     id: classroom.id,
@@ -192,6 +206,7 @@ router.post("/classrooms", requireAuth, async (req, res): Promise<void> => {
     grade: classroom.grade ?? null,
     section: classroom.section ?? null,
     stream: classroom.stream ?? null,
+    hasSaturdayClass: classroom.hasSaturdayClass,
     studentCount: 0,
     createdAt: classroom.createdAt.toISOString(),
   });
@@ -212,6 +227,7 @@ router.get("/classrooms/:id", requireAuth, async (req, res): Promise<void> => {
       grade: classroomsTable.grade,
       section: classroomsTable.section,
       stream: classroomsTable.stream,
+      hasSaturdayClass: classroomsTable.hasSaturdayClass,
       createdAt: classroomsTable.createdAt,
       studentCount: count(studentsTable.id),
     })
@@ -233,6 +249,7 @@ router.get("/classrooms/:id", requireAuth, async (req, res): Promise<void> => {
     grade: r.grade ?? null,
     section: r.section ?? null,
     stream: r.stream ?? null,
+    hasSaturdayClass: r.hasSaturdayClass,
     studentCount: Number(r.studentCount),
     createdAt: r.createdAt.toISOString(),
   });
@@ -260,7 +277,11 @@ router.patch("/classrooms/:id", requireAuth, async (req, res): Promise<void> => 
   }
   const [classroom] = await db
     .update(classroomsTable)
-    .set({ ...body.data, ...normalizeSectionFields(structured.data) })
+    .set({
+      ...body.data,
+      ...normalizeSectionFields(structured.data),
+      ...(saturdayFlagFrom(req.body) !== undefined ? { hasSaturdayClass: saturdayFlagFrom(req.body) } : {}),
+    })
     .where(eq(classroomsTable.id, params.data.id))
     .returning();
   if (!classroom) {
@@ -275,6 +296,7 @@ router.patch("/classrooms/:id", requireAuth, async (req, res): Promise<void> => 
     grade: classroom.grade ?? null,
     section: classroom.section ?? null,
     stream: classroom.stream ?? null,
+    hasSaturdayClass: classroom.hasSaturdayClass,
     studentCount: 0,
     createdAt: classroom.createdAt.toISOString(),
   });

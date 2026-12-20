@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, integer, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -13,6 +13,11 @@ import { z } from "zod/v4";
  *             social classes are genuinely different student populations, so
  *             sections are distinct rows ("11-Natural-A", "11-Social-A")
  *             rather than a flag bolted onto a shared section.
+ *
+ * Phase 10 — School calendar: has_saturday_class is a CLASSROOM property
+ * (not per-student), consistent with how grade/stream works. When false,
+ * Saturdays are non-school days for this classroom — attendance marking is
+ * rejected and absence/escalation counts exclude Saturdays entirely.
  */
 export const GRADE_VALUES = [9, 10, 11, 12] as const;
 /** A,B,C,D,E,G,H,I,J,K,L,M,N,O,P,Q — F is skipped by design. */
@@ -27,6 +32,7 @@ export const classroomsTable = pgTable("classrooms", {
   grade: integer("grade"),
   section: text("section"),
   stream: text("stream"),
+  hasSaturdayClass: boolean("has_saturday_class").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

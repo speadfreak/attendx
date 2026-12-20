@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   useListClassrooms,
   useCreateClassroom,
@@ -10,7 +10,7 @@ import { api, type SeatRow } from "@/lib/api";
 import { GlowCard, SectionTitle, StatusBadge, MeshBackground, GlowEmpty } from "@/components/gx/Primitives";
 import { GlowSkeleton } from "@/components/gx/Skeletons";
 import { useToast } from "@/hooks/use-toast";
-import { School, Plus, Pencil, Trash2, Grid3X3, Users, Save, GripVertical, MapPin, Loader2, X } from "lucide-react";
+import { School, Plus, Pencil, Trash2, Grid3X3, Users, Save, GripVertical, MapPin, Loader2, X, CalendarDays } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -297,11 +297,27 @@ export default function ClassroomsPage() {
   const [grade, setGrade] = useState<string>("");
   const [section, setSection] = useState<string>("");
   const [stream, setStream] = useState<string>("");
+  // Phase 10 — per-classroom Saturday class flag
+  const [saturdayClass, setSaturdayClass] = useState(false);
 
   const { data: classrooms, isLoading } = useListClassrooms();
   const createClassroom = useCreateClassroom();
   const updateClassroom = useUpdateClassroom();
   const deleteClassroom = useDeleteClassroom();
+
+  // Phase 10 — Saturday class toggle. Straight PATCH (has_saturday_class is
+  // a classroom property, like grade/stream); invalidate everything so the
+  // reports/escalation surfaces reflect the calendar change immediately.
+  const saturdayToggle = useMutation({
+    mutationFn: ({ id, value }: { id: number; value: boolean }) => api.setClassroomSaturday(id, value),
+    onSuccess: (_d, vars) => {
+      toast({ title: vars.value ? "Saturday class enabled" : "Saturday class disabled" });
+      void queryClient.invalidateQueries();
+    },
+    onError: (err: unknown) => {
+      toast({ title: "Toggle failed", description: err instanceof Error ? err.message : "Unknown error", variant: "destructive" });
+    },
+  });
 
   const isStreamGrade = grade !== "" && Number(grade) >= 11;
 
@@ -313,6 +329,7 @@ export default function ClassroomsPage() {
     setGrade(c.grade != null ? String(c.grade) : "");
     setSection(c.section ?? "");
     setStream(c.stream ?? "");
+    setSaturdayClass(Boolean((c as Classroom & { hasSaturdayClass?: boolean }).hasSaturdayClass));
     setShowAdd(true);
   };
 
@@ -324,6 +341,7 @@ export default function ClassroomsPage() {
     setGrade("");
     setSection("");
     setStream("");
+    setSaturdayClass(false);
     setShowAdd(true);
   };
 
@@ -336,6 +354,7 @@ export default function ClassroomsPage() {
       grade: grade !== "" ? Number(grade) : null,
       section: section !== "" ? section : null,
       stream: isStreamGrade && stream !== "" ? stream : null,
+      hasSaturdayClass: saturdayClass,
     } as unknown as Parameters<typeof createClassroom.mutate>[0]["data"];
     if (editing) {
       updateClassroom.mutate(
@@ -429,6 +448,18 @@ export default function ClassroomsPage() {
                   )}
                   {c.stream && <StatusBadge value={c.stream} label={c.stream === "natural" ? "Natural" : "Social"} tone="cyan" />}
                   {!c.grade && <StatusBadge value="valid" label="zone monitored" tone="purple" />}
+                  {/* Phase 10 — Saturday class flag, visible + toggleable here */}
+                  <button
+                    type="button"
+                    onClick={() => saturdayToggle.mutate({ id: c.id, value: !c.hasSaturdayClass })}
+                    disabled={saturdayToggle.isPending}
+                    className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium transition-colors disabled:opacity-50"
+                    aria-pressed={Boolean(c.hasSaturdayClass)}
+                    title="Toggle Saturday classes for this classroom"
+                  >
+                    <CalendarDays size={11} aria-hidden="true" />
+                    {c.hasSaturdayClass ? "Saturday class ON" : "Saturday class OFF"}
+                  </button>
                 </div>
               </GlowCard>
             ))}
@@ -493,6 +524,30 @@ export default function ClassroomsPage() {
                     <p className="text-[10px] text-foreground/35">Natural and social classes are separate student populations — each stream gets its own sections (e.g. "11-Natural-A").</p>
                   </div>
                 )}
+                {/* Phase 10 — Saturday class flag in the edit form */}
+                <div className="space-y-2">
+                  <Label>Saturday classes</Label>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={saturdayClass}
+                    onClick={() => setSaturdayClass((v) => !v)}
+                    className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-sm transition-colors ${
+                      saturdayClass
+                        ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-100"
+                        : "border-purple-500/15 bg-muted text-foreground/70"
+                    }`}
+                  >
+                    <span>{saturdayClass ? "This classroom HAS Saturday classes" : "No Saturday classes"}</span>
+                    <span
+                      className={`inline-flex h-5 w-9 items-center rounded-full transition-colors ${saturdayClass ? "bg-emerald-400/70" : "bg-foreground/20"}`}
+                      aria-hidden="true"
+                    >
+                      <span className={`h-4 w-4 rounded-full bg-white transition-transform ${saturdayClass ? "translate-x-4" : "translate-x-0.5"}`} />
+                    </span>
+                  </button>
+                  <p className="text-[10px] text-foreground/35">Sunday is a school-wide day off. With this ON, Saturday attendance counts for this classroom in reports and escalation windows.</p>
+                </div>
                 <div className="flex justify-end gap-2">
                   <button type="button" className="st-badge st-badge-slate px-3 py-1.5" onClick={() => setShowAdd(false)}>Cancel</button>
                   <button

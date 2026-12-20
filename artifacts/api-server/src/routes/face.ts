@@ -8,6 +8,7 @@ import { writeAudit } from "../lib/audit";
 import { findClosestFaceMatch, findClosestFaceMatchAll } from "../lib/face-matching";
 import { getSystemSettings } from "../lib/system-settings";
 import { arrivalRulesFromSettings, resolveArrivalStatus, localDayBounds } from "../lib/attendance-rules";
+import { isSchoolDay } from "../lib/school-calendar";
 import { publishEvent } from "../lib/events";
 
 const router = Router();
@@ -71,6 +72,19 @@ router.post("/face/recognize", requireStaff, async (req, res): Promise<void> => 
 
   const [student] = await db.select().from(studentsTable).where(eq(studentsTable.id, bestMatch.studentId));
   if (!student) { res.status(404).json({ error: "Student not found" }); return; }
+
+  // Phase 10 — calendar gate: the gate itself must refuse to even evaluate
+  // on a day this classroom has no school. This runs BEFORE the review-queue
+  // split so a Sunday scan can't sneak a low-confidence match into review.
+  if (!(await isSchoolDay(new Date(), student.classroomId))) {
+    res.status(422).json({
+      error: "No classes scheduled for this classroom today",
+      code: "non_school_day",
+      studentId: student.id,
+      studentName: student.name,
+    });
+    return;
+  }
 
   // Expected seat tie-breaker hint (never auto-applied)
   const [seat] = await db

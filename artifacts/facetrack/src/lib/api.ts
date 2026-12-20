@@ -883,6 +883,36 @@ export function qrScanBatch(items: QrScanBatchItem[]): Promise<QrScanBatchRespon
   return post<QrScanBatchResponse>("/qr/scan/batch", { scans: items });
 }
 
+// ── Phase 10: school calendar ────────────────────────────────────────
+
+export interface SchoolCalendarResponse {
+  operatingDays: {
+    sunday: boolean; monday: boolean; tuesday: boolean; wednesday: boolean;
+    thursday: boolean; friday: boolean; saturday: boolean | "conditional";
+  };
+  timezone: string;
+  holidays: Array<{ date: string; label: string }>;
+  saturdayClassroomIds: number[];
+}
+
+export interface SaturdayAttendanceResponse {
+  saturdays: string[];
+  classrooms: Array<{
+    classroomId: number;
+    classroomName: string;
+    grade: number | null;
+    section: string | null;
+    stream: string | null;
+    present: number;
+    late: number;
+    absent: number;
+    marked: number;
+    attendanceRate: number | null;
+    avgConfidence: number | null;
+  }>;
+  totals: { present: number; late: number; absent: number; attendanceRate: number | null; weeksCovered: number };
+}
+
 export const api = {
   studentSummary: (id: number) => get<StudentSummary>(`/students/${id}/summary`),
   bulkEnroll: (rows: unknown, issueQr: boolean) =>
@@ -894,6 +924,12 @@ export const api = {
     get<Array<{ date: string; present: number; absent: number; late: number }>>(`/dashboard/attendance-trend?range=${range}`),
   commandCenter: () => get<CommandCenterSnapshot>("/dashboard/command-center"),
   scanMetrics: () => get<import("@/lib/scan/metrics").ScanMetricsResponse>("/scan-metrics"),
+  // Phase 10 — school calendar + Saturday report
+  schoolCalendar: () => get<SchoolCalendarResponse>("/calendar"),
+  addHoliday: (date: string, label: string) => post<{ ok: true }>("/calendar/holidays", { date, label }),
+  removeHoliday: (date: string) => del<{ ok: true }>(`/calendar/holidays/${date}`),
+  saturdayAttendance: (weeks = 8) => get<SaturdayAttendanceResponse>(`/reports/saturday-attendance?weeks=${weeks}`),
+  setClassroomSaturday: (id: number, hasSaturdayClass: boolean) => patch<{ id: number }>(`/classrooms/${id}`, { hasSaturdayClass }),
 
   seats: (classroomId: number) => get<SeatRow[]>(`/classrooms/${classroomId}/seats`),
   saveSeats: (classroomId: number, seats: Array<{ seatLabel: string; rowIdx: number; colIdx: number; studentId: number | null }>) =>

@@ -42,6 +42,7 @@ import {
   toSpoolEntry, uploadThumbnail,
   type BulkMatchResultRow, type DeviceIdentityPayload, type HeartbeatBody,
   type NodeHealthStatus, type NodeMode, type QrScanInput, type QrSpoolEntry, type TargetQuality,
+  type CalendarHint,
 } from "@/lib/camera-node/device-api";
 import {
   QUALITY_ORDER, QUALITY_SPECS, connectionLabel, pickInitialQuality,
@@ -265,6 +266,8 @@ export default function CameraNodePage() {
   const metricsRef = useRef<ScanMetricsReporter | null>(null);
   const healerRef = useRef<ScanAutoHealer | null>(null);
   const [degradeLevel, setDegradeLevel] = useState(0);
+  // Phase 10 — school-calendar banner context (from heartbeat)
+  const [calendarHint, setCalendarHint] = useState<CalendarHint | null>(null);
   const [qrEngineLive, setQrEngineLive] = useState<string>("");
   const primaryBoxRef = useRef<{ box: FaceDetectionDetail["box"]; at: number } | null>(null);
   const hudMatchRef = useRef<{ name: string; confidence: number; committed: boolean; at: number; box: FaceDetectionDetail["box"] } | null>(null);
@@ -660,6 +663,10 @@ export default function CameraNodePage() {
     setStoredDeviceId(res.deviceId);
     setIdentity(res.device);
     setOperatorQuality(res.targetQuality);
+    // Phase 10 — the heartbeat carries the school calendar context so the
+    // kiosk can tell the operator HONESTLY why the gate is rejecting
+    // everyone instead of leaving them guessing.
+    setCalendarHint(res.calendar ?? null);
     if (!modeAdoptedRef.current) {
       setMode(res.device.mode === "qr" ? "qr" : "face");
       modeAdoptedRef.current = true;
@@ -709,7 +716,7 @@ export default function CameraNodePage() {
       clearStoredIdentity();
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         setPairingError(
-          "Token rejected by the server. Almost always this means a NEWER code replaced it — every Connect / Fresh token click instantly retires all older codes. Open Operations → Camera Network, and use the code currently shown in the pairing dialog (or scan its QR).",
+          `Token rejected by the server${err.bodyMessage ? ` (${err.bodyMessage})` : ""}. Almost always this means a NEWER code replaced it — every Connect / Fresh token click instantly retires all older codes. Open Operations → Camera Network, and use the code currently shown in the pairing dialog (or scan its QR).`,
         );
       } else if (err instanceof ApiError && err.isNetworkError) {
         setPairingError("Network unreachable — check Wi-Fi and retry.");
@@ -759,7 +766,12 @@ export default function CameraNodePage() {
           setPairScanning(false);
           return;
         }
-        scanner = new Html5Qrcode(PAIR_REGION_ID, { verbose: false, useBarCodeDetectorIfSupported: true });
+        // NOTE: useBarCodeDetectorIfSupported deliberately OFF — the native
+        // BarcodeDetector path inside html5-qrcode silently fails to decode
+        // on several Android builds (renders video, never fires the callback,
+        // looks like "the QR is not working"). The built-in jsQR decoder is
+        // slower per frame but deterministic on every device.
+        scanner = new Html5Qrcode(PAIR_REGION_ID, { verbose: false });
       } catch (err) {
         setPairScanning(false);
         const name = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
@@ -770,7 +782,15 @@ export default function CameraNodePage() {
       scanner
         .start(
           { facingMode: { ideal: "environment" } },
-          { fps: 8, qrbox: undefined },
+          {
+            fps: 10,
+            // Explicit box: undefined makes some builds scan the full frame
+            // and stall; a fixed 70% box keeps the decoder fed reliably.
+            qrbox: (vw: number, vh: number) => ({
+              width: Math.floor(Math.min(280, vw * 0.7)),
+              height: Math.floor(Math.min(280, vh * 0.7)),
+            }),
+          },
           (decodedText) => {
             void stopPairScan().then(() => pairWithToken(decodedText));
           },
@@ -781,9 +801,15 @@ export default function CameraNodePage() {
         .catch((err: unknown) => {
           void stopPairScan();
           const name = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-          setPairingError(/permission/i.test(name)
-            ? "Camera permission denied — enable it in site settings to scan the pairing QR."
-            : `Scanner failed to start: ${name}`);
+          if (/permission/i.test(name)) {
+            setPairingError("Camera permission denied — enable it in site settings to scan the pairing QR.");
+          } else if (/NotReadable|TrackStart|AbortError/i.test(name)) {
+            setPairingError("The camera is busy (another app or tab is using it). Close that app/tab, then tap Scan pairing QR again.");
+          } else if (/NotFound|Overconstrained/i.test(name)) {
+            setPairingError("No usable camera found on this device — paste the pairing code below instead.");
+          } else {
+            setPairingError(`Scanner failed to start: ${name}`);
+          }
         });
     }, 60);
   }, [pairScanning, pairWithToken, stopPairScan]);
@@ -1610,6 +1636,27 @@ export default function CameraNodePage() {
   return (
     <div className="fixed inset-0 select-none overflow-hidden bg-background text-foreground">
       <style>{REGION_CSS}</style>
+      {/* Phase 10 — honest calendar banner: the gate explains WHY scans are
+          refused today instead of operators wondering what is broken. */}
+      {calendarHint && (calendarHint.isHoliday || calendarHint.weekday === "sunday" || (calendarHint.weekday === "saturday" && calendarHint.saturdayMode === "off")) && (
+        <div
+          role="status"
+          className="absolute inset-x-0 top-0 z-40 border-b border-amber-300/30 bg-amber-400/15 px-4 py-2.5 text-center backdrop-blur-sm"
+        >
+          <p className="text-sm font-semibold text-amber-100">
+            {calendarHint.isHoliday ? `${calendarHint.holidayLabel ?? "School holiday"} — no school today` : "No school today"}
+          </p>
+          <p className="text-[11px] text-amber-200/80">Attendance marking is paused for this day by the school calendar.</p>
+        </div>
+      )}
+      {calendarHint?.weekday === "saturday" && calendarHint.saturdayMode === "conditional" && (
+        <div
+          role="status"
+          className="absolute inset-x-0 top-0 z-40 border-b border-sky-300/25 bg-sky-400/10 px-4 py-2 text-center"
+        >
+          <p className="text-xs font-medium text-sky-100">Saturday: only Saturday-enabled classrooms can be marked today</p>
+        </div>
+      )}
       {/* camera surface */}
       <video
         ref={videoRef}
