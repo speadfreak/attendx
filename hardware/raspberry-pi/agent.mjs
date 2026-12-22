@@ -9,6 +9,7 @@ import canvas from "canvas";
 import * as faceapi from "@vladmandic/face-api";
 import "@tensorflow/tfjs-node";
 import { SerialPort } from "serialport";
+import { BerhanLedger } from "./berhan-ledger.mjs";
 
 const API_BASE = process.env.ATTENDX_API_BASE?.replace(/\/+$/, "");
 const TOKEN_FILE = process.env.ATTENDX_TOKEN_FILE ?? "/var/lib/attendx/pi-token";
@@ -23,6 +24,12 @@ const GATE_BAUD = Number(process.env.ATTENDX_GATE_BAUD ?? 9600);
 const GATE_ID = process.env.ATTENDX_GATE_ID ?? "gate-1";
 const GATE_FLUSH_MS = Number(process.env.ATTENDX_GATE_FLUSH_MS ?? 10_000);
 const GATE_BUFFER_CAP = 500;
+// Phase 11 — Berhan Gate: hash-chained offline Proof-of-Crossing ledger.
+// The ledger file IS the outbox: records stay pending until the server
+// acks their eventIds, so a blackout syncs exactly once when power returns.
+const BERHAN_LEDGER_FILE = process.env.ATTENDX_BERHAN_LEDGER ?? "/var/lib/attendx/berhan-ledger.jsonl";
+const BERHAN_DEVICE_ID = process.env.ATTENDX_BERHAN_DEVICE_ID ?? "attendx-pi";
+const BERHAN_SECRET = process.env.ATTENDX_BERHAN_SECRET ?? null;
 const CLASSROOM_ID = process.env.ATTENDX_CLASSROOM_ID ? Number(process.env.ATTENDX_CLASSROOM_ID) : null;
 const CAPTURE_EVERY_MS = 900;
 const FRAMES_PER_BATCH = 3;
@@ -117,6 +124,23 @@ function writeLog(level, message) {
   else console.log(line.trim());
 }
 
+let berhanLedger = null;
+try {
+  berhanLedger = new BerhanLedger({
+    file: BERHAN_LEDGER_FILE,
+    gateId: GATE_ID,
+    deviceId: BERHAN_DEVICE_ID,
+    secret: BERHAN_SECRET,
+  });
+  const chain = berhanLedger.verify();
+  writeLog(
+    chain.ok ? "INFO" : "ERROR",
+    `Berhan ledger ready: ${berhanLedger.size} crossings, ${berhanLedger.pendingCount()} pending sync, chain ${chain.ok ? "verified" : `BROKEN at ${chain.brokenAt} (${chain.reason})`}`,
+  );
+} catch (error) {
+  writeLog("ERROR", `Berhan ledger unavailable: ${error.message}`);
+}
+
 function enqueueOffline(kind, payload, jobId = null) {
   spool.prepare("INSERT INTO outbox (kind, payload, job_id, created_at) VALUES (?, ?, ?, ?)")
     .run(kind, JSON.stringify(payload), jobId, Math.floor(Date.now() / 1000));
@@ -135,6 +159,8 @@ function enqueueOffline(kind, payload, jobId = null) {
 // agent listens continuously. Events are buffered in memory, flushed to
 // /api/gate/sensor-events in batches, and spooled to SQLite when offline.
 const gateBuffer = [];
+let gatePort = null;
+let gateOnlineState = null;
 let gateListenerActive = false;
 let gateRetryTimer = null;
 
@@ -148,13 +174,50 @@ function scheduleGateRetry(reason) {
   if (reason) writeLog("ERROR", reason);
 }
 
+function setGateOnline(online) {
+  if (gateOnlineState === online || !gatePort || !gateListenerActive) return;
+  gateOnlineState = online;
+  try { gatePort.write(online ? "ONLINE\n" : "OFFLINE\n"); } catch {}
+}
+
 function handleGateLine(line) {
   const trimmed = line.trim();
   if (!trimmed) return;
   let event;
   try {
-    event = JSON.parse(trimmed);
+    event = JSON.parse(trimmed.startsWith("ATX1,") ? trimmed.slice(5) : trimmed);
   } catch {
+    return;
+  }
+  // Berhan Proof-of-Crossing from AttendXBerhanGate.ino: ledger first
+  // (fsynced, hash-chained), then mirror the physical sensors into the
+  // legacy Gate Integrity counts so existing dashboards keep working.
+  if (event && event.type === "berhan_crossing") {
+    if (berhanLedger) {
+      try {
+        const record = berhanLedger.append({
+          bootId: event.boot,
+          unoSeq: event.seq,
+          direction: event.direction,
+          verdict: event.verdict,
+          confidence: event.confidence,
+          sensorOrder: event.order,
+          dwellMs: event.dwellMs,
+          unoUptimeMs: event.ts,
+          occurredAt: new Date().toISOString(),
+        });
+        writeLog("INFO", `Berhan crossing ${record.eventId} ${record.direction}/${record.verdict} (pending=${berhanLedger.pendingCount()})`);
+      } catch (error) {
+        writeLog("ERROR", `Berhan ledger append failed: ${error.message}`);
+      }
+    }
+    const order = String(event.order ?? "");
+    for (const sensor of ["ultrasonic", "ir_beam"]) {
+      if (order.includes(sensor)) {
+        gateBuffer.push({ sensor, ts: new Date().toISOString(), deviceTs: Number.isFinite(event.ts) ? event.ts : null });
+      }
+    }
+    if (gateBuffer.length > GATE_BUFFER_CAP) gateBuffer.splice(0, gateBuffer.length - GATE_BUFFER_CAP);
     return;
   }
   if (!event || event.event !== "pass") return;
@@ -171,6 +234,7 @@ function handleGateLine(line) {
 function openGateListener() {
   if (GATE_PORT === "none" || gateListenerActive) return;
   const port = new SerialPort({ path: GATE_PORT, baudRate: GATE_BAUD, autoOpen: false });
+  gatePort = port;
   let pending = "";
   port.on("open", () => {
     gateListenerActive = true;
@@ -215,6 +279,31 @@ async function flushGateEvents() {
   }
 }
 
+async function flushBerhan() {
+  if (!berhanLedger) return;
+  const pending = berhanLedger.pending(200);
+  if (!pending.length) return;
+  try {
+    const result = await apiRequest("/gate/berhan/events", {
+      method: "POST",
+      body: { events: pending },
+    });
+    const acked = Array.isArray(result.ackEventIds) ? result.ackEventIds : pending.map((r) => r.eventId);
+    berhanLedger.ack(acked);
+    writeLog(
+      "INFO",
+      `Berhan sync: accepted=${result.accepted ?? 0} duplicates=${result.duplicates ?? 0} rejected=${result.rejected?.length ?? 0} chainGaps=${result.chainGaps ?? 0} pending=${berhanLedger.pendingCount()}`,
+    );
+    if (result.rejected?.length) {
+      writeLog("ERROR", `Berhan records rejected (kept pending): ${JSON.stringify(result.rejected).slice(0, 300)}`);
+    }
+  } catch (error) {
+    // Offline is the normal Berhan case, not an error path: the ledger
+    // holds every crossing until the server acks it.
+    writeLog("INFO", `Berhan sync waiting for server (${pending.length} pending): ${error.message}`);
+  }
+}
+
 async function heartbeat(status = "connected") {
   const response = await apiRequest("/pi/heartbeat", {
     method: "POST",
@@ -223,7 +312,7 @@ async function heartbeat(status = "connected") {
       localIp: localIp(),
       uptimeSeconds: Math.floor(os.uptime()),
       cpuTempC: cpuTempC(),
-      queueDepth: queuedCount() + gateBuffer.length,
+      queueDepth: queuedCount() + gateBuffer.length + (berhanLedger ? berhanLedger.pendingCount() : 0),
     },
   });
   if (typeof response.nextToken === "string") saveToken(response.nextToken);
@@ -399,14 +488,17 @@ async function main() {
   let nextHeartbeat = 0;
   let nextCapture = 0;
   let nextGateFlush = 0;
+  let nextBerhanFlush = 0;
   let frames = [];
   while (true) {
     const now = Date.now();
     if (now >= nextHeartbeat) {
       try {
         await heartbeat();
+        setGateOnline(true);
         await drainOutbox();
       } catch (error) {
+        setGateOnline(false);
         writeLog("ERROR", `Heartbeat unavailable; retaining buffered work: ${error.message}`);
       }
       nextHeartbeat = now + 10_000;
@@ -426,6 +518,11 @@ async function main() {
       } catch (error) {
         writeLog("ERROR", `Gate event flush failed: ${error.message}`);
       }
+    }
+
+    if (Date.now() >= nextBerhanFlush) {
+      nextBerhanFlush = Date.now() + GATE_FLUSH_MS;
+      await flushBerhan();
     }
 
     if (Date.now() >= nextCapture) {

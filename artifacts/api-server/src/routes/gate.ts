@@ -1,12 +1,13 @@
 import { Router, type Request, type RequestHandler } from "express";
-import { db, gateIntegrityAlertsTable, gateSensorEventsTable } from "@workspace/db";
-import { and, desc, eq, gte, lte } from "drizzle-orm";
+import { db, berhanCrossingsTable, gateIntegrityAlertsTable, gateSensorEventsTable } from "@workspace/db";
+import { and, count, desc, eq, gte, lte } from "drizzle-orm";
 import { z } from "zod/v4";
 import { requirePiToken, type PiAuthenticatedRequest } from "../lib/pi-auth";
 import { requireStaff, requireAdminLevel } from "../lib/auth";
 import { runGateValidation, currentWindowSnapshot, windowSeries } from "../lib/gate-integrity";
 import { writeAudit } from "../lib/audit";
 import { publishEvent } from "../lib/events";
+import { BERHAN_DIRECTIONS, BERHAN_VERDICTS, berhanGenesisHash, verifyBerhanRecord } from "../lib/berhan";
 
 const router = Router();
 const adminId = (req: Request) => (req as Request & { admin?: { adminId: number } }).admin?.adminId;
@@ -234,6 +235,165 @@ router.post("/gate/integrity/run", requireAdminLevel, async (req, res): Promise<
     payload: { ...validation, alertsCreated: validation.alertsCreated.length },
   });
   res.json(validation);
+});
+
+
+// ── Phase 11: Berhan Gate Proof-of-Crossing sync ─────────────────────────
+// The Pi ledger is append-only and hash-chained, so a batch that sat
+// offline through a blackout can be verified record-by-record here and
+// inserted exactly once (event_id is unique). Unlike raw sensor events
+// (6h stale window above), Berhan records are accepted up to 7 days old:
+// a school that loses power/internet for a weekend must not lose Monday.
+const berhanRecordSchema = z.object({
+  eventId: z.string().trim().min(1).max(160),
+  gateId: z.string().trim().min(1).max(40),
+  deviceId: z.string().trim().min(1).max(80),
+  bootId: z.number().int().min(0),
+  unoSeq: z.number().int().min(0),
+  direction: z.enum(BERHAN_DIRECTIONS),
+  verdict: z.enum(BERHAN_VERDICTS),
+  confidence: z.number().int().min(0).max(100),
+  sensorOrder: z.string().trim().min(1).max(32),
+  dwellMs: z.number().int().min(0).max(3_600_000),
+  occurredAt: z.iso.datetime({ offset: true }),
+  unoUptimeMs: z.number().int().min(0),
+  prevHash: z.string().regex(/^[0-9a-f]{64}$/),
+  eventHash: z.string().regex(/^[0-9a-f]{64}$/),
+  signature: z.string().regex(/^[0-9a-f]{64}$/).nullable().optional(),
+});
+
+const berhanBatchSchema = z.object({
+  events: z.array(berhanRecordSchema).min(1).max(500),
+});
+
+router.post("/gate/berhan/events", requirePiOrStaff, async (req, res): Promise<void> => {
+  const parsed = berhanBatchSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const now = Date.now();
+  const rejected: Array<{ eventId: string; reason: string }> = [];
+  const rows: Array<typeof berhanCrossingsTable.$inferInsert> = [];
+  let chainGaps = 0;
+  let previousHashInBatch: string | null = null;
+
+  for (const record of parsed.data.events) {
+    const occurredAt = new Date(record.occurredAt);
+    if (occurredAt.getTime() < now - 7 * 24 * 3600_000 || occurredAt.getTime() > now + 10 * 60_000) {
+      rejected.push({ eventId: record.eventId, reason: "timestamp-out-of-window" });
+      continue;
+    }
+    const verdict = verifyBerhanRecord(record);
+    if (!verdict.ok) {
+      rejected.push({ eventId: record.eventId, reason: verdict.reason });
+      continue;
+    }
+    // Chain continuity inside the batch is expected; a gap at the batch
+    // boundary (first sync, pruned Pi ledger, new device) is flagged in
+    // the response instead of rejecting honest offline history.
+    if (previousHashInBatch !== null && record.prevHash !== previousHashInBatch) chainGaps += 1;
+    if (
+      previousHashInBatch === null &&
+      record.prevHash !== berhanGenesisHash(record.gateId, record.deviceId)
+    ) {
+      const [known] = await db
+        .select({ id: berhanCrossingsTable.id })
+        .from(berhanCrossingsTable)
+        .where(eq(berhanCrossingsTable.eventHash, record.prevHash))
+        .limit(1);
+      if (!known) chainGaps += 1;
+    }
+    previousHashInBatch = record.eventHash;
+    rows.push({
+      eventId: record.eventId,
+      gateId: record.gateId,
+      deviceId: record.deviceId,
+      bootId: record.bootId,
+      unoSeq: record.unoSeq,
+      direction: record.direction,
+      verdict: record.verdict,
+      confidence: record.confidence,
+      sensorOrder: record.sensorOrder,
+      dwellMs: record.dwellMs,
+      occurredAt,
+      unoUptimeMs: record.unoUptimeMs,
+      prevHash: record.prevHash,
+      eventHash: record.eventHash,
+      signature: record.signature ?? null,
+      payload: record,
+    });
+  }
+
+  let accepted = 0;
+  if (rows.length) {
+    const inserted = await db
+      .insert(berhanCrossingsTable)
+      .values(rows)
+      .onConflictDoNothing({ target: berhanCrossingsTable.eventId })
+      .returning({ id: berhanCrossingsTable.id });
+    accepted = inserted.length;
+  }
+  const duplicates = rows.length - accepted;
+  if (accepted > 0) {
+    publishEvent("gate.berhan", {
+      type: "synced",
+      accepted,
+      duplicates,
+      rejected: rejected.length,
+      chainGaps,
+    });
+  }
+  res.status(201).json({
+    accepted,
+    duplicates,
+    rejected,
+    chainGaps,
+    headHash: previousHashInBatch,
+    // The Pi acks exactly these ids; rejected records stay pending so a
+    // clock fix or secret fix can make them syncable instead of lost.
+    ackEventIds: rows.map((r) => r.eventId),
+  });
+});
+
+router.get("/gate/berhan/summary", requireStaff, async (_req, res): Promise<void> => {
+  const since = new Date(Date.now() - 24 * 3600_000);
+  const [byVerdict, byDirection, lastRows, totalRows] = await Promise.all([
+    db
+      .select({ verdict: berhanCrossingsTable.verdict, n: count() })
+      .from(berhanCrossingsTable)
+      .where(gte(berhanCrossingsTable.occurredAt, since))
+      .groupBy(berhanCrossingsTable.verdict),
+    db
+      .select({ direction: berhanCrossingsTable.direction, n: count() })
+      .from(berhanCrossingsTable)
+      .where(gte(berhanCrossingsTable.occurredAt, since))
+      .groupBy(berhanCrossingsTable.direction),
+    db
+      .select()
+      .from(berhanCrossingsTable)
+      .orderBy(desc(berhanCrossingsTable.occurredAt))
+      .limit(8),
+    db.select({ n: count() }).from(berhanCrossingsTable),
+  ]);
+  res.json({
+    windowHours: 24,
+    total: totalRows[0]?.n ?? 0,
+    byVerdict: Object.fromEntries(byVerdict.map((r) => [r.verdict, r.n])),
+    byDirection: Object.fromEntries(byDirection.map((r) => [r.direction, r.n])),
+    recent: lastRows.map((r) => ({
+      eventId: r.eventId,
+      gateId: r.gateId,
+      deviceId: r.deviceId,
+      direction: r.direction,
+      verdict: r.verdict,
+      confidence: r.confidence,
+      sensorOrder: r.sensorOrder,
+      dwellMs: r.dwellMs,
+      occurredAt: r.occurredAt.toISOString(),
+      eventHash: r.eventHash,
+    })),
+  });
 });
 
 export default router;

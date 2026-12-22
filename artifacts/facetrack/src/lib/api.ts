@@ -472,6 +472,30 @@ export interface GateValidationResult {
   alertsCreated: Array<{ id: number; alertType: string; windowStart: string; simulated: boolean }>;
 }
 
+
+// ── Berhan Gate (Phase 11) ──────────────────────────────────────
+
+export interface BerhanRecentCrossing {
+  eventId: string;
+  gateId: string;
+  deviceId: string;
+  direction: "entry" | "exit" | "unknown";
+  verdict: "confirmed" | "suspect" | "tailgate" | "loiter" | "guard_override";
+  confidence: number;
+  sensorOrder: string;
+  dwellMs: number;
+  occurredAt: string;
+  eventHash: string;
+}
+
+export interface BerhanSummary {
+  windowHours: number;
+  total: number;
+  byVerdict: Record<string, number>;
+  byDirection: Record<string, number>;
+  recent: BerhanRecentCrossing[];
+}
+
 // ── System settings (attendance time rules + gate integrity) ────
 
 export interface SystemSettingsExtended {
@@ -1023,6 +1047,7 @@ export const api = {
   gateResolveAlert: (id: number, note?: string) =>
     post<{ ok: boolean }>(`/gate/integrity/alerts/${id}/resolve`, { note: note?.trim() || undefined }),
   gateRunValidation: () => post<GateValidationResult>("/gate/integrity/run", {}),
+  berhanSummary: () => get<BerhanSummary>("/gate/berhan/summary"),
 
   // System settings (attendance time rules + gate integrity)
   systemSettings: () => get<SystemSettingsExtended>("/system/settings"),

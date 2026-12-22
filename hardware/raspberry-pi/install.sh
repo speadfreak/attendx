@@ -12,7 +12,7 @@ usermod -aG video,render,dialout attendx
 install -d -o attendx -g attendx -m 0750 /opt/attendx/pi-agent
 install -d -o attendx -g attendx -m 0700 /var/lib/attendx
 install -d -o root -g root -m 0750 /etc/attendx
-cp "$ROOT_DIR/agent.mjs" "$ROOT_DIR/package.json" /opt/attendx/pi-agent/
+cp "$ROOT_DIR/agent.mjs" "$ROOT_DIR/berhan-ledger.mjs" "$ROOT_DIR/package.json" /opt/attendx/pi-agent/
 chown -R attendx:attendx /opt/attendx/pi-agent
 
 if ! command -v node >/dev/null 2>&1; then

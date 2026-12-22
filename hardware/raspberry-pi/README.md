@@ -45,3 +45,18 @@ Agent env additions: `ATTENDX_GATE_PORT=/dev/ttyACM1` (set `none` to disable), `
 - In a staging database, lower the confidence threshold only for testing uncertain matches; verify pending reviews, approval/rejection audit entries, and retention cleanup.
 
 No Raspberry Pi or camera was available in the development workspace, so these hardware steps are instructions, not claims of hardware validation.
+
+## Berhan Gate ledger (Phase 11)
+
+When the gate Arduino runs `AttendXBerhanGate.ino`, the agent seals every
+`berhan_crossing` into an append-only, hash-chained ledger
+(`berhan-ledger.mjs`, default `/var/lib/attendx/berhan-ledger.jsonl`, fsynced
+per record) and syncs pending records to `POST /api/gate/berhan/events`
+exactly once — the server deduplicates on `eventId` and verifies the chain.
+Offline is the normal case: records stay pending until acked, up to the
+server's 7-day acceptance window. Env: `ATTENDX_BERHAN_LEDGER`,
+`ATTENDX_BERHAN_DEVICE_ID` (default `attendx-pi`), `ATTENDX_BERHAN_SECRET`
+(optional HMAC secret; set the same value as `BERHAN_LEDGER_SECRET` on the
+API). The agent also tells the Uno `ONLINE`/`OFFLINE` so its amber LED shows
+the truth at the gate. Tests: `npm test` (ledger chain, replay, tamper and
+power-cut cases). Design: [`docs/BERHAN_GATE_BLUEPRINT.md`](../../docs/BERHAN_GATE_BLUEPRINT.md).

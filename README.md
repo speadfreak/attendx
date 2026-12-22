@@ -2,7 +2,17 @@
 
 **Intelligent attendance command center** — AI face recognition + signed QR door terminals + phone/Pi gate-camera fleet + parent SMS alerts, with a real-time dark command center UI.
 
-![Phase](https://img.shields.io/badge/phase-7%20·%20phone%2Das%2Dgate%2Dcamera%20network-blueviolet) ![stack](https://img.shields.io/badge/stack-Vite%20·%20Express%20·%20Drizzle%20·%20Postgres-purple)
+![Phase](https://img.shields.io/badge/phase-11%20·%20berhan%20gate%20proof-of-crossing-blueviolet) ![stack](https://img.shields.io/badge/stack-Vite%20·%20Express%20·%20Drizzle%20·%20Postgres-purple)
+
+## What's new in Phase 11 — Berhan Gate (ብርሃን)
+
+**The blackout-proof, internet-proof school gate, built for ONE Arduino Uno + ONE Raspberry Pi.**
+Full blueprint: **[docs/BERHAN_GATE_BLUEPRINT.md](docs/BERHAN_GATE_BLUEPRINT.md)**.
+
+- **Proof-of-Crossing**: HC-SR04 approach zone OUTSIDE + IR break-beam on the threshold line INSIDE — sensor *order* proves entry vs exit, a second beam break alarms as tailgating, single-sensor events are `suspect` and go to review instead of being guessed (`hardware/arduino/AttendXBerhanGate.ino`, also flashable from the Arduino Lab).
+- **Hash-chained offline ledger** on the Pi (`hardware/raspberry-pi/berhan-ledger.mjs`): every crossing is fsynced and sealed before any network exists; sync to `POST /api/gate/berhan/events` is exactly-once (`event_id` unique), accepts records up to 7 days old, and verifies the chain server-side.
+- **Honest degradation**: amber LED = recording offline, guard button = human proof logged as override forever, boot line reports brown-out resets as evidence.
+- **Operations → Berhan Gate** shows confirmed / tailgate / suspect crossings and the latest sealed ledger entries live.
 
 ## What's new in Phase 7
 

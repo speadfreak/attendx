@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node agent.mjs"
+    "start": "node agent.mjs",
+    "test": "node --test berhan-ledger.test.mjs"
   },
   "dependencies": {
     "@tensorflow/tfjs-node": "^4.22.0",

@@ -12,3 +12,16 @@ The Uno reads a DHT22 temperature sensor and switches a relay module. It reports
 ## Test
 
 Open Serial Monitor at 9600 baud with newline enabled. Send `STATUS`, `MODE ON`, `MODE OFF`, and `MODE AUTO`; each should return JSON. Warm the sensor gently to verify automatic switching and confirm the Pi Operations page receives temperature and fan state through `fan_telemetry` jobs.
+
+## Berhan Gate controller (Phase 11) — `AttendXBerhanGate.ino`
+
+One Uno is the gate's reflex brain: HC-SR04 approach zone outside (TRIG D7 /
+ECHO D8), IR break-beam on the threshold line inside (OUT D2, HIGH = clear),
+guard button D3, buzzer D5, green/red/amber LEDs D6/D9/D10, optional relay
+D12, optional LDR A0 / battery sense A1. Sensor order proves entry vs exit;
+tailgating, loitering and single-sensor suspects are separate verdicts, never
+guessed attendance. Emits `ATX1,{"type":"berhan_crossing",...}` lines for the
+Pi ledger. Commands: `PING`, `STATUS`, `THRESH <cm>`, `MODE ENTRY|EXIT|AUTO`,
+`ONLINE`/`OFFLINE`, `BEEP <ms>`, `RELAY OPEN|CLOSE`, `SIM ENTRY|EXIT|TAILGATE`
+(competition demo with zero wiring). Full design:
+[`docs/BERHAN_GATE_BLUEPRINT.md`](../../docs/BERHAN_GATE_BLUEPRINT.md).

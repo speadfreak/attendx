@@ -49,6 +49,7 @@ import { ParentReach } from "@/components/ops/ParentReach";
 import { ReadinessPanel } from "@/components/ops/ReadinessPanel";
 import { OpsTerminal } from "@/components/ops/OpsTerminal";
 import { CameraNetworkCard } from "@/components/CameraNetworkCard";
+import { BerhanGateCard } from "@/components/ops/BerhanGateCard";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
@@ -709,6 +710,8 @@ export default function OperationsPage() {
           )}
         </article>
       </section>
+
+      <BerhanGateCard />
 
       <CameraNetworkCard />
 

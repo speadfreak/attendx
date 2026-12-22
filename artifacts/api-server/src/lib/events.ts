@@ -42,7 +42,9 @@ export interface LiveEvent {
     | "scan.metrics"
     | "scan.healed"
     | "scan.drift"
-    | "calendar.updated";
+    | "calendar.updated"
+    // Phase 11: Berhan Gate Proof-of-Crossing sync
+    | "gate.berhan";
   payload: Record<string, unknown>;
   at: string;
 }

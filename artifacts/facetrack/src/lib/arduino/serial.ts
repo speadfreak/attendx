@@ -352,6 +352,10 @@ export function parseMonitorLine(text: string): ParsedMonitorLine {
         return { kind: "event", event: { sensor, deviceMillis: ts }, payload };
       }
       const replyType = payload["type"];
+      // Berhan crossings are machine events for the Pi ledger; in the
+      // browser lab they render as events but are not ingested as raw
+      // sensor rows (that would double-count the physical proof).
+      if (replyType === "berhan_crossing") return { kind: "event", event: null, payload };
       if (replyType === "ack") return { kind: "ack", event: null, payload };
       if (replyType === "error") return { kind: "error", event: null, payload };
       return { kind: "notice", event: null, payload };
