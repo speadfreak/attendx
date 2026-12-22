@@ -12,8 +12,8 @@ import { format } from "date-fns";
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 } from "recharts";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+/* jsPDF + autotable load only when Export PDF is pressed (see exportPdf),
+   not just to open Reports. */
 /**
  * REPORTS & ANALYTICS — records, the attendance confidence heatmap
  * (per-classroom, per-student drill-down), and the branded "insane" PDF export.
@@ -84,6 +84,10 @@ function snapshotCharts(): string[] {
 }
 
 async function exportPdf(summary: ReportSummary, classroomName: string) {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
   const doc = new jsPDF({ unit: "pt", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
 

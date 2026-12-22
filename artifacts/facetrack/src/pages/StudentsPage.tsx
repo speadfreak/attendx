@@ -26,7 +26,9 @@ import {
 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
-import { loadModels, extractDescriptor } from "@/lib/faceApi";
+/* face-api is ~1.3 MB — load it only when enrolling a face, never just
+   to open the Students list. Same lazy pattern as Active Scan. */
+const faceApi = () => import("@/lib/faceApi");
 import { GlowCard, SectionTitle, StatusBadge, StatusDot, MeshBackground, GlowEmpty } from "@/components/gx/Primitives";
 import { TableSkeleton, GlowSkeleton } from "@/components/gx/Skeletons";
 import { CalendarHeatmap } from "@/components/gx/CalendarHeatmap";
@@ -95,7 +97,7 @@ function FaceCaptureDialog({ student, onClose }: { student: Student; onClose: ()
 
   useEffect(() => {
     startCam();
-    loadModels().catch(() => {});
+    faceApi().then((m) => m.loadModels()).catch(() => {});
     return () => stopCam();
   }, [startCam, stopCam]);
 
@@ -118,7 +120,7 @@ function FaceCaptureDialog({ student, onClose }: { student: Student; onClose: ()
       const img = new Image();
       img.src = dataUrl;
       await new Promise((r) => { img.onload = r; });
-      const desc = await extractDescriptor(img as any);
+      const desc = await (await faceApi()).extractDescriptor(img as any);
       setFaceFound(desc !== null);
       if (!desc) toast({ title: "No face detected", description: "Retake photo with face clearly visible.", variant: "destructive" });
     } catch {
@@ -142,7 +144,7 @@ function FaceCaptureDialog({ student, onClose }: { student: Student; onClose: ()
       const img = new Image();
       img.src = capturedDataUrl;
       await new Promise((r) => { img.onload = r; });
-      const descriptor = await extractDescriptor(img as any);
+      const descriptor = await (await faceApi()).extractDescriptor(img as any);
 
       const body: Record<string, unknown> = { studentId: student.id, imageBase64: capturedDataUrl };
       if (descriptor) body.faceDescriptor = Array.from(descriptor);
@@ -823,7 +825,7 @@ function BulkEnrollWizard({ classrooms, onClose, onDone }: {
 
   const run = async () => {
     setStep("processing");
-    await loadModels().catch(() => {});
+    await faceApi().then((m) => m.loadModels()).catch(() => {});
     const rows: Array<Record<string, unknown>> = [];
     const total = matched.length;
     setProgress({ total, done: 0, faces: 0 });
@@ -853,7 +855,7 @@ function BulkEnrollWizard({ classrooms, onClose, onDone }: {
           const ctx = canvas.getContext("2d");
           if (ctx) {
             ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-            const desc = await extractDescriptor(canvas).catch(() => null);
+            const desc = await (await faceApi()).extractDescriptor(canvas).catch(() => null);
             if (desc) {
               entry.faceDescriptor = Array.from(desc);
               setProgress((p) => ({ ...p, faces: p.faces + 1 }));
