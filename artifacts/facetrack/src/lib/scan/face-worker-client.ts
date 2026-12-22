@@ -8,12 +8,26 @@
  * old path. Boxes returned are in SOURCE video pixel coordinates.
  */
 
-import {
-  detectFacesDetailed as mainDetectDetailed,
-  detectFacesFast as mainDetectFast,
-  getBackendName,
-} from "@/lib/faceApi";
 import type { FaceDetectionDetail } from "@/lib/faceApi";
+
+// PERF: the main-thread face-api bundle (~1.3 MB) is a FALLBACK only.
+// It must never be statically imported here, or every page that touches
+// the scan engine pays its download+parse cost before first paint.
+// Load it lazily, once, only if the worker path is unavailable.
+type FaceApiModule = typeof import("@/lib/faceApi");
+let faceApiPromise: Promise<FaceApiModule> | null = null;
+function loadFaceApiFallback(): Promise<FaceApiModule> {
+  faceApiPromise ??= import("@/lib/faceApi");
+  return faceApiPromise;
+}
+async function mainDetectFast(video: HTMLVideoElement) {
+  const m = await loadFaceApiFallback();
+  return m.detectFacesFast(video);
+}
+async function mainDetectDetailed(video: HTMLVideoElement) {
+  const m = await loadFaceApiFallback();
+  return m.detectFacesDetailed(video);
+}
 
 export interface FastBox {
   box: { x: number; y: number; width: number; height: number };
@@ -112,7 +126,7 @@ export async function ensureFaceEngine(): Promise<boolean> {
 
 export function faceEngineBackend(): string {
   if (workerReady) return backend;
-  return getBackendName() ?? "unknown";
+  return backend !== "unknown" ? backend : "main-thread";
 }
 
 export function faceEngineInWorker(): boolean {

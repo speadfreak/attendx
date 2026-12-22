@@ -370,6 +370,16 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   const NavLinks = ({ collapsed: rail = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) => {
+    // PERF: warm the next page's chunk on hover/focus intent so the click
+    // feels instant. Only the small page chunk — heavy ML/QR libraries stay
+    // lazy inside the pages themselves.
+    const prefetchRoute = (href: string) => {
+      if (href === "/attendance") void import("@/pages/AttendancePage");
+      else if (href === "/dashboard") void import("@/pages/DashboardPage");
+      else if (href === "/fraud") void import("@/pages/FraudSignalsPage");
+      else if (href === "/review-queue") void import("@/pages/ReviewQueuePage");
+      else if (href === "/operations") void import("@/pages/OperationsPage");
+    };
     const groups = NAV_GROUPS
       .map((g) => ({
         label: g.label,
@@ -416,13 +426,14 @@ export function Layout({ children }: { children: ReactNode }) {
                       ref={(el) => { if (el) navItemsRef.current[i] = el; }}
                       onMouseEnter={(e) => {
                         handleNavHover(e.currentTarget, true);
+                        prefetchRoute(item.href);
                         if (rail) showRailTip(item.label, e.currentTarget);
                       }}
                       onMouseLeave={(e) => {
                         handleNavHover(e.currentTarget, false);
                         hideRailTip();
                       }}
-                      onFocus={(e) => { if (rail) showRailTip(item.label, e.currentTarget); }}
+                      onFocus={(e) => { prefetchRoute(item.href); if (rail) showRailTip(item.label, e.currentTarget); }}
                       onBlur={hideRailTip}
                       onClick={() => { hideRailTip(); onNavigate?.(); }}
                       className={`nav-item flex items-center rounded-lg cursor-pointer text-sm transition-colors ${

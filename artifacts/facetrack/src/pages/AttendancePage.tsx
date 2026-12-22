@@ -14,7 +14,6 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useLiveEvents } from "@/hooks/useLiveEvents";
 import { motion, AnimatePresence } from "framer-motion";
-import { Html5Qrcode } from "html5-qrcode";
 import {
   Camera, ScanFace, QrCode, Keyboard, Loader2, CheckCircle2, XCircle, AlertTriangle,
   Clock, Brain, Activity, Gauge, Layers, RefreshCw, Zap, Video, MapPin, SwitchCamera,
@@ -22,10 +21,15 @@ import {
   Search, Users, TrendingUp, MonitorSmartphone,
 } from "lucide-react";
 import { format } from "date-fns";
-import {
-  loadModels, onLoadStatusChange, pickPrimaryFace,
-  type FaceDetectionDetail, type LoadStatus,
-} from "@/lib/faceApi";
+// PERF: type-only import (erased at build). The 1.3 MB face-api bundle and
+// the 328 KB QR scanner load lazily — worker engine first, QR on demand —
+// so Active Scan paints instantly instead of parsing ML libraries first.
+import type { FaceDetectionDetail, LoadStatus } from "@/lib/faceApi";
+
+function pickPrimaryFace(faces: FaceDetectionDetail[]): FaceDetectionDetail | null {
+  if (faces.length === 0) return null;
+  return faces.reduce((best, f) => (f.box.width * f.box.height > best.box.width * best.box.height ? f : best), faces[0]);
+}
 import { drawFaceHud, type HudLabel } from "@/lib/face/hud";
 import { FaceTracker, pickTrackForLabel, type TrackedFace } from "@/lib/face/tracker";
 import { playMarked, playDuplicate, playUnknown, playPing, primeAudio, isMuted, setMuted } from "@/lib/audio/feedback";
@@ -527,6 +531,21 @@ function LiveEventTicker() {
   );
 }
 
+/** Isolated 1s clock — ticking must not re-render camera tiles/KPIs. */
+function ScanClock() {
+  const [clock, setClock] = useState("");
+  useEffect(() => {
+    const tick = () =>
+      setClock(new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Africa/Addis_Ababa", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+      }).format(new Date()));
+    tick();
+    const t = window.setInterval(tick, 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  return <span className="font-mono text-sm font-bold text-foreground/80">{clock || "--:--:--"}</span>;
+}
+
 export default function AttendancePage() {
   const { toast } = useToast();
   const { lastEvent } = useLiveEvents();
@@ -548,17 +567,6 @@ export default function AttendancePage() {
   const [muted, setMutedState] = useState(isMuted());
   const [streamSearch, setStreamSearch] = useState("");
   const [streamFilter, setStreamFilter] = useState<"all" | "present" | "late" | "absent">("all");
-  const [clock, setClock] = useState("");
-
-  useEffect(() => {
-    const tick = () =>
-      setClock(new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Africa/Addis_Ababa", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
-      }).format(new Date()));
-    tick();
-    const t = window.setInterval(tick, 1000);
-    return () => window.clearInterval(t);
-  }, []);
 
   // Operator shortcuts: 1 Face · 2 QR · 3 Manual (never while typing).
   useEffect(() => {
@@ -574,7 +582,7 @@ export default function AttendancePage() {
   }, []);
 
   const processingRef = useRef<Record<string, boolean>>({});
-  const qrScannerRef = useRef<Html5Qrcode | null>(null);
+  const qrScannerRef = useRef<{ stop: () => Promise<void> } | null>(null);
 
   const { data: classrooms, isError: classroomsError, error: classroomsErr, refetch: refetchClassrooms } = useListClassrooms();
   const { data: todayAttendance, isLoading: attendanceLoading, isError: attendanceError, error: attendanceErr, refetch: refetchAttendance } = useGetTodayAttendance(
@@ -584,17 +592,36 @@ export default function AttendancePage() {
   const createAttendance = useCreateAttendance();
 
   useEffect(() => {
-    const unsub = onLoadStatusChange(setModelStatus);
-    loadModels().catch(() => {});
-    return unsub;
+    // Warm the WORKER engine after first paint. Previously this loaded the
+    // full main-thread face-api models + CDN weights on mount, duplicating
+    // the worker and blocking the page for seconds.
+    let cancelled = false;
+    setModelStatus("loading");
+    const kick = () => {
+      ensureFaceEngine()
+        .then(() => { if (!cancelled) setModelStatus("ready"); })
+        .catch(() => { if (!cancelled) setModelStatus("error"); });
+    };
+    const idle = (window as any).requestIdleCallback as ((cb: () => void, opts?: { timeout: number }) => number) | undefined;
+    const handle = idle ? idle(kick, { timeout: 1200 }) : window.setTimeout(kick, 50);
+    return () => {
+      cancelled = true;
+      if (idle && (window as any).cancelIdleCallback) (window as any).cancelIdleCallback(handle);
+      else window.clearTimeout(handle as number);
+    };
   }, []);
 
   // ── Multi-camera enumeration ──
-  const enumerateCameras = useCallback(async () => {
+  const enumerateCameras = useCallback(async (requestPermission = false) => {
     try {
-      // Request permission first so labels are populated
-      const tmp = await navigator.mediaDevices.getUserMedia({ video: true });
-      tmp.getTracks().forEach((t) => t.stop());
+      // PERF: never grab a camera stream just to list devices on mount —
+      // that prompts, warms hardware and fights the scan tile for the
+      // camera. Labels populate once the tile's own stream is granted;
+      // the explicit rescan button may request permission.
+      if (requestPermission) {
+        const tmp = await navigator.mediaDevices.getUserMedia({ video: true });
+        tmp.getTracks().forEach((t) => t.stop());
+      }
       const devices = await navigator.mediaDevices.enumerateDevices();
       const cams = devices
         .filter((d) => d.kind === "videoinput")
@@ -682,7 +709,6 @@ export default function AttendancePage() {
       } else if (data.studentId) {
         playMarked();
         void refetchAttendance();
-        void enumerateCameras();
       } else {
         playUnknown();
       }
@@ -692,7 +718,7 @@ export default function AttendancePage() {
     } finally {
       processingRef.current[key] = false;
     }
-  }, [selectedClassroomId, refetchAttendance, toast, enumerateCameras]);
+  }, [selectedClassroomId, refetchAttendance, toast]);
 
   // Tile perf → grid stats. Numbers arrive measured from the tile itself.
   const handlePerf = useCallback((key: string, perf: TilePerf) => {
@@ -720,6 +746,7 @@ export default function AttendancePage() {
     setQrScanning(true);
     primeAudio();
     try {
+      const { Html5Qrcode } = await import("html5-qrcode");
       const scanner = new Html5Qrcode("qr-live-region", { verbose: false });
       qrScannerRef.current = scanner;
       const cams = await Html5Qrcode.getCameras();
@@ -795,12 +822,15 @@ export default function AttendancePage() {
     };
   })();
 
-  const visibleStream = (todayAttendance ?? []).filter((log) => {
+  const STREAM_RENDER_CAP = 80;
+  const visibleStreamAll = (todayAttendance ?? []).filter((log) => {
     if (streamFilter !== "all" && log.status !== streamFilter) return false;
     const q = streamSearch.trim().toLowerCase();
     if (!q) return true;
     return [log.studentName, log.classroomName ?? "", log.method, log.status].join(" ").toLowerCase().includes(q);
   });
+  // PERF: never render thousands of stream rows — latest 80 is the live picture.
+  const visibleStream = visibleStreamAll.slice(0, STREAM_RENDER_CAP);
 
   const modelStatusBadge = () => {
     if (modelStatus === "ready") return <span className="text-[10px] st-green flex items-center gap-1"><Brain className="w-3 h-3" />AI ready</span>;
@@ -824,7 +854,7 @@ export default function AttendancePage() {
                 two scan surfaces — browser back/forward and direct links
                 work. Prominent 44px touch targets, impossible to miss. */}
             <span className="flex items-center gap-2 rounded-xl border border-foreground/10 bg-foreground/[0.03] px-3 py-2">
-              <span className="font-mono text-sm font-bold text-foreground/80">{clock || "--:--:--"}</span>
+              <ScanClock />
               <span className="text-[9px] text-foreground/35">EAT</span>
               {modelStatusBadge()}
             </span>
@@ -955,7 +985,7 @@ export default function AttendancePage() {
                       {c.label.slice(0, 18)}
                     </button>
                   ))}
-                  <button onClick={() => void enumerateCameras()} className="st-badge st-badge-slate" title="Rescan devices">
+                  <button onClick={() => void enumerateCameras(true)} className="st-badge st-badge-slate" title="Rescan devices">
                     <RefreshCw size={10} />
                   </button>
                   <div className="ml-auto flex items-center gap-2">
