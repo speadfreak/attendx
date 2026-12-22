@@ -17,6 +17,7 @@ import {
   School, UserX, AlertTriangle, MessageSquare,
   Activity, Zap, DoorOpen, LogOut, Wifi,
   Radio, Smartphone, ShieldAlert, Timer, TrendingUp, Clock, Gauge,
+  ScanFace, QrCode, Gavel, ArrowRight, Users, DoorOpen as DoorIcon, MessageSquareText, School as SchoolIcon,
 } from "lucide-react";
 import { format } from "date-fns";
 import gsap from "gsap";
@@ -47,44 +48,103 @@ function QueryErrorBox({ title, message, onRetry }: { title: string; message: st
 // absences surface as the functional alert. Everything else on
 // the dashboard is quiet support, not competition.
 
-function QuietStat({ label, value, hint, tone }: {
-  label: string;
-  value: string | number;
-  hint?: string;
-  tone?: "present" | "absent" | "late" | "neutral";
-}) {
-  const color =
-    tone === "present" ? "text-emerald-400" :
-    tone === "absent" ? "text-rose-400" :
-    tone === "late" ? "text-amber-400" :
-    "text-foreground";
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={`mt-1 text-xl font-semibold tab-nums leading-none ${color}`}>{value}</p>
-      {hint && <p className="mt-1 text-[11px] text-muted-foreground truncate">{hint}</p>}
-    </div>
-  );
-}
-
 function HeroPanel({ snapshot, loading }: { snapshot?: CommandCenterSnapshot; loading: boolean }) {
   if (loading || !snapshot?.stats) {
-    return <GlowSkeleton className="h-44 !rounded-[var(--radius-hero)]" />;
+    return <GlowSkeleton className="h-64 !rounded-[var(--radius-hero)]" />;
   }
   const s = snapshot.stats;
   const unresolved = s.absentToday;
+  const rate = Math.max(0, Math.min(100, s.attendanceRate));
+  const unaccounted = Math.max(0, s.totalStudents - s.presentToday - s.absentToday);
+  const smsTotal = snapshot.sms.sentToday + snapshot.sms.failedToday;
+  const smsHealth = smsTotal > 0 ? Math.round((snapshot.sms.sentToday / smsTotal) * 100) : null;
+
+  const verdict =
+    rate >= 90
+      ? { headline: "Campus accounted for.", sub: "Nearly every student is proven present — the gate did its job.", tone: "text-emerald-300" }
+      : rate >= 70
+        ? { headline: "Gate is filling fast.", sub: "Most students are in. Chase the unresolved absences before first period.", tone: "text-amber-300" }
+        : rate > 0
+          ? { headline: "Arrivals are coming in.", sub: "Attendance is building — keep every lane scanning and watch the review queue.", tone: "text-amber-300" }
+          : { headline: "No arrivals recorded yet.", sub: "Either the gate has not opened, or scanning is not reaching AttendX. Start a scan lane and prove it live.", tone: "text-red-300" };
+
+  // attendance ring geometry
+  const R = 74;
+  const CIRC = 2 * Math.PI * R;
+  const ringOffset = CIRC - (rate / 100) * CIRC;
+
+  const segments = [
+    { label: "Present", value: s.presentToday, cls: "bg-emerald-400" },
+    { label: "Late", value: s.lateToday, cls: "bg-amber-400" },
+    { label: "Absent", value: s.absentToday, cls: "bg-red-400" },
+    { label: "Unaccounted", value: unaccounted, cls: "bg-foreground/15" },
+  ];
+  const segTotal = Math.max(1, segments.reduce((a, x) => a + x.value, 0));
+
+  const arrivalBars = snapshot.arrivals.filter((_, h) => h >= 5 && h <= 19);
+  const arrivalMax = Math.max(1, ...arrivalBars.map((a) => a.present + a.late));
+
+  const tiles = [
+    { label: "Present", value: `${s.presentToday}/${s.totalStudents}`, hint: s.lateToday > 0 ? `${s.lateToday} arrived late` : "no late arrivals", icon: Users, tone: "text-emerald-300" },
+    { label: "Inside now", value: String(snapshot.occupancy.inside), hint: `${snapshot.occupancy.checkedOut} checked out`, icon: DoorIcon, tone: "text-cyan-300" },
+    { label: "Parent SMS", value: String(s.smsSentToday), hint: smsHealth === null ? `${snapshot.sms.queued} queued` : `${smsHealth}% delivered · ${snapshot.sms.failedToday} failed`, icon: MessageSquareText, tone: smsHealth !== null && smsHealth < 80 ? "text-red-300" : "text-amber-300" },
+    { label: "Classrooms", value: String(s.totalClassrooms), hint: "monitored live", icon: SchoolIcon, tone: "text-purple-300" },
+    { label: "Devices online", value: `${snapshot.devices.online}/${snapshot.devices.total}`, hint: snapshot.devices.degraded > 0 ? `${snapshot.devices.degraded} degraded` : "fleet healthy", icon: Smartphone, tone: snapshot.devices.online === 0 && snapshot.devices.total > 0 ? "text-red-300" : "text-emerald-300" },
+    { label: "Reviews pending", value: String(snapshot.reviewsPending), hint: snapshot.reviewsPending > 0 ? "decide ambiguous matches" : "queue clear", icon: Gavel, tone: snapshot.reviewsPending > 0 ? "text-amber-300" : "text-emerald-300" },
+  ];
+
   return (
-    <section className="gx-hero-panel p-6 sm:p-8" aria-label="Attendance today">
-      <div className="flex flex-col lg:flex-row lg:items-end gap-8 lg:gap-12">
+    <section className="gx-hero-panel relative overflow-hidden p-6 sm:p-8" aria-label="Attendance today">
+      {/* aurora + grid atmosphere */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-70"
+        style={{ background: "radial-gradient(55% 90% at 12% 0%, rgba(242,169,59,0.14), transparent 60%), radial-gradient(45% 80% at 95% 10%, rgba(168,85,247,0.13), transparent 60%), radial-gradient(40% 70% at 60% 110%, rgba(45,212,191,0.08), transparent 60%)" }} />
+      <div aria-hidden="true" className="bg-grid-sm pointer-events-none absolute inset-0 opacity-25"
+        style={{ maskImage: "radial-gradient(80% 80% at 50% 30%, black, transparent)", WebkitMaskImage: "radial-gradient(80% 80% at 50% 30%, black, transparent)" }} />
+
+      <div className="relative grid gap-8 xl:grid-cols-[auto_1fr_1.1fr] xl:items-center">
+        {/* ── attendance ring ── */}
+        <div className="relative mx-auto h-44 w-44 shrink-0">
+          <svg viewBox="0 0 180 180" className="h-full w-full -rotate-90" role="img" aria-label={`Attendance rate ${rate} percent`}>
+            <defs>
+              <linearGradient id="hero-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#f2a93b" />
+                <stop offset="55%" stopColor="#e879f9" />
+                <stop offset="100%" stopColor="#2dd4bf" />
+              </linearGradient>
+            </defs>
+            <circle cx="90" cy="90" r={R} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="13" />
+            <circle cx="90" cy="90" r={R} fill="none" stroke="url(#hero-ring)" strokeWidth="13" strokeLinecap="round"
+              strokeDasharray={CIRC} strokeDashoffset={ringOffset}
+              style={{ transition: "stroke-dashoffset 1s cubic-bezier(0.22,1,0.36,1)", filter: "drop-shadow(0 0 10px rgba(242,169,59,0.45))" }} />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span className="text-[10px] font-semibold text-muted-foreground">ATTENDANCE TODAY</span>
+            <span className="text-5xl font-black tracking-tight text-[rgb(242,169,59)] tab-nums leading-none">{rate}%</span>
+            <span className="mt-1.5 text-[11px] text-muted-foreground tab-nums">{s.presentToday} of {s.totalStudents} accounted for</span>
+          </div>
+        </div>
+
+        {/* ── verdict + composition + actions ── */}
         <div className="min-w-0">
-          <p className="text-sm text-muted-foreground">Attendance rate — today</p>
-          <p className="mt-2 text-6xl sm:text-7xl font-bold tracking-tight text-[rgb(242,169,59)] tab-nums leading-none">
-            {s.attendanceRate}%
-          </p>
-          <p className="mt-3 text-sm text-muted-foreground">
-            {s.presentToday} of {s.totalStudents} students accounted for
-            {s.lateToday > 0 ? ` — ${s.lateToday} arrived late` : ""}
-          </p>
+          <p className={`text-2xl sm:text-3xl font-black tracking-tight ${verdict.tone}`}>{verdict.headline}</p>
+          <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">{verdict.sub}</p>
+
+          <div className="mt-5">
+            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-foreground/[0.06]" role="img" aria-label="Attendance composition">
+              {segments.map((seg) => (
+                <div key={seg.label} className={`${seg.cls} h-full transition-all duration-700`} style={{ width: `${(seg.value / segTotal) * 100}%` }} title={`${seg.label}: ${seg.value}`} />
+              ))}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+              {segments.map((seg) => (
+                <span key={seg.label} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span className={`h-2 w-2 rounded-full ${seg.cls}`} /> {seg.label}
+                  <span className="font-mono font-semibold text-foreground/75 tab-nums">{seg.value}</span>
+                </span>
+              ))}
+            </div>
+          </div>
+
           {unresolved > 0 && (
             <div className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-md border border-[rgba(232,82,79,0.35)] bg-[rgba(232,82,79,0.08)] px-3 py-1.5">
               <UserX size={13} className="text-[rgb(232,82,79)] shrink-0" />
@@ -92,25 +152,51 @@ function HeroPanel({ snapshot, loading }: { snapshot?: CommandCenterSnapshot; lo
               <span className="text-xs text-muted-foreground">parents notified by SMS</span>
             </div>
           )}
+
+          <div className="mt-5 flex flex-wrap gap-2">
+            <a href="/attendance" className="group inline-flex min-h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500/30 to-fuchsia-500/20 border border-amber-400/40 px-4 text-sm font-semibold text-amber-100 hover:border-amber-300/70 transition-all">
+              <ScanFace size={16} /> Open Active Scan <ArrowRight size={14} className="group-hover:translate-x-0.5 transition-transform" />
+            </a>
+            <a href="/review-queue" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-foreground/15 bg-foreground/[0.04] px-4 text-sm font-semibold text-foreground/80 hover:bg-foreground/10 transition-all">
+              <Gavel size={15} /> Review queue{snapshot.reviewsPending > 0 ? ` (${snapshot.reviewsPending})` : ""}
+            </a>
+            <a href="/fraud" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-foreground/15 bg-foreground/[0.04] px-4 text-sm font-semibold text-foreground/80 hover:bg-foreground/10 transition-all">
+              <ShieldAlert size={15} /> Fraud Radar
+            </a>
+            <span className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-teal-400/25 bg-teal-400/[0.06] px-3 text-[11px] font-semibold text-teal-200" title="Berhan Gate offline Proof-of-Crossing">
+              <Radio size={13} /> Berhan Gate ብርሃን
+            </span>
+          </div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-8 gap-y-5 lg:ml-auto lg:pb-1 shrink-0">
-          <QuietStat
-            label="Present"
-            value={`${s.presentToday}/${s.totalStudents}`}
-            hint={s.lateToday > 0 ? `${s.lateToday} late` : undefined}
-            tone="present"
-          />
-          <QuietStat
-            label="Inside now"
-            value={snapshot.occupancy.inside}
-            hint={`${snapshot.occupancy.checkedOut} checked out`}
-          />
-          <QuietStat
-            label="Parent SMS"
-            value={s.smsSentToday}
-            hint={snapshot.sms.failedToday > 0 ? `${snapshot.sms.failedToday} failed` : `${snapshot.sms.queued} queued`}
-          />
-          <QuietStat label="Classrooms" value={s.totalClassrooms} hint="monitored" />
+
+        {/* ── live tiles + arrival pulse mini ── */}
+        <div className="min-w-0">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {tiles.map((t) => (
+              <div key={t.label} className="rounded-xl border border-foreground/10 bg-background/40 px-3.5 py-3 backdrop-blur">
+                <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground"><t.icon size={11} className={t.tone} /> {t.label}</p>
+                <p className={`mt-1 text-xl font-black font-mono tab-nums leading-none ${t.tone}`}>{t.value}</p>
+                <p className="mt-1 truncate text-[10px] text-muted-foreground">{t.hint}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 rounded-xl border border-foreground/10 bg-background/40 px-3.5 py-3 backdrop-blur">
+            <div className="flex items-center justify-between">
+              <p className="flex items-center gap-1.5 text-[10px] text-muted-foreground"><TrendingUp size={11} className="text-amber-300" /> Arrival pulse by hour</p>
+              <p className="font-mono text-[10px] text-muted-foreground tab-nums">peak {arrivalMax}/h</p>
+            </div>
+            <div className="mt-2 flex h-12 items-end gap-1" aria-hidden="true">
+              {arrivalBars.map((a) => (
+                <div key={a.hour} className="group relative flex-1" title={`${a.hour}: ${a.present + a.late} arrivals`}>
+                  <div className="w-full rounded-t bg-gradient-to-t from-amber-500/25 to-amber-400/80 transition-all duration-500 group-hover:from-fuchsia-500/40 group-hover:to-fuchsia-400"
+                    style={{ height: `${Math.max(4, ((a.present + a.late) / arrivalMax) * 48)}px` }} />
+                </div>
+              ))}
+            </div>
+            <div className="mt-1 flex justify-between font-mono text-[9px] text-muted-foreground/70">
+              <span>{arrivalBars[0]?.hour ?? "05:00"}</span><span>{arrivalBars[arrivalBars.length - 1]?.hour ?? "19:00"}</span>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -136,28 +222,57 @@ function ReadinessStrip() {
   const weakest = [...data.checks]
     .filter((c) => c.score < c.weight)
     .sort((a, b) => a.score / a.weight - b.score / b.weight)[0];
+  const weakestThree = [...data.checks]
+    .sort((a, b) => a.score / Math.max(1, a.weight) - b.score / Math.max(1, b.weight))
+    .slice(0, 3);
   return (
     <GlowCard className="p-4 sm:p-5">
-      <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-        <div className="flex items-baseline gap-3">
-          <p className="text-sm text-muted-foreground">School readiness</p>
-          <p className="counter-num text-2xl text-foreground tab-nums">
-            {pct}<span className="text-sm text-muted-foreground">/100</span>
-          </p>
-          <span className={`st-badge ${pct >= 90 ? "st-badge-green" : pct >= 75 ? "st-badge-amber" : "st-badge-red"}`}>
-            grade {data.grade}
-          </span>
+      <div className="flex flex-col lg:flex-row lg:items-center gap-5">
+        <div className="shrink-0">
+          <div className="flex items-baseline gap-3">
+            <p className="text-sm text-muted-foreground">School readiness</p>
+            <p className="counter-num text-3xl font-black text-foreground tab-nums">
+              {pct}<span className="text-sm text-muted-foreground">/100</span>
+            </p>
+            <span className={`st-badge ${pct >= 90 ? "st-badge-green" : pct >= 75 ? "st-badge-amber" : "st-badge-red"}`}>
+              grade {data.grade}
+            </span>
+          </div>
+          <div className="mt-2.5 h-2 w-64 max-w-full overflow-hidden rounded-full bg-foreground/[0.07]">
+            <div
+              className={`h-full rounded-full transition-all duration-700 ${pct >= 90 ? "bg-emerald-400" : pct >= 75 ? "bg-amber-400" : "bg-red-400"}`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          {weakest && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Weakest link: <span className="font-semibold text-foreground/80">{weakest.label}</span>
+              {weakest.detail ? <span className="text-muted-foreground"> — {weakest.detail}</span> : null}
+            </p>
+          )}
         </div>
-        {weakest && (
-          <p className="text-xs text-muted-foreground min-w-0 truncate">
-            Weakest link: <span className="text-foreground/75">{weakest.label}</span>
-          </p>
-        )}
+        <div className="grid flex-1 gap-2 sm:grid-cols-3">
+          {weakestThree.map((c) => {
+            const cpct = Math.round((c.score / Math.max(1, c.weight)) * 100);
+            return (
+              <div key={c.key} className="rounded-xl border border-foreground/10 bg-foreground/[0.02] px-3 py-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="truncate text-[11px] font-semibold text-foreground/75">{c.label}</p>
+                  <span className={`font-mono text-[11px] font-bold tab-nums ${cpct >= 90 ? "text-emerald-300" : cpct >= 60 ? "text-amber-300" : "text-red-300"}`}>{cpct}%</span>
+                </div>
+                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-foreground/[0.07]">
+                  <div className={`h-full rounded-full ${cpct >= 90 ? "bg-emerald-400" : cpct >= 60 ? "bg-amber-400" : "bg-red-400"}`} style={{ width: `${cpct}%` }} />
+                </div>
+                {c.detail && <p className="mt-1 truncate text-[10px] text-muted-foreground">{c.detail}</p>}
+              </div>
+            );
+          })}
+        </div>
         <a
           href="/operations"
-          className="ml-auto text-xs text-muted-foreground hover:text-foreground transition-colors underline-offset-4 hover:underline"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-foreground/15 bg-foreground/[0.04] px-4 text-xs font-semibold text-foreground/80 hover:bg-foreground/10 transition-all"
         >
-          Open operations
+          Open operations <ArrowRight size={13} />
         </a>
       </div>
     </GlowCard>
@@ -871,12 +986,31 @@ function ScanSpeedCard() {
               )}
             </div>
             {/* sparkline — consistent speed proof, not a lucky instant */}
-            <div>
-              <svg viewBox="0 0 188 34" className="w-full h-[34px]">
+            <div className="rounded-xl border border-foreground/10 bg-foreground/[0.02] px-3 py-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] text-muted-foreground">FPS trend — last ~2 min</p>
+                <p className={`text-[10px] font-bold ${fps >= 5 ? "text-emerald-300" : fps >= 2 ? "text-amber-300" : "text-red-300"}`}>
+                  {fps >= 5 ? "Gate-grade speed" : fps >= 2 ? "Usable — watch the tail latency" : "Slow lane — check camera/light"}
+                </p>
+              </div>
+              <svg viewBox="0 0 188 34" className="mt-1 w-full h-[52px]" preserveAspectRatio="none">
+                <polygon points={`0,32 ${sparkPts} 188,32`} fill="rgba(242,169,59,0.14)" />
                 <polyline points={sparkPts} fill="none" stroke="hsl(var(--primary))" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
                 <line x1="0" y1="32" x2="188" y2="32" stroke="hsl(var(--muted-foreground) / 0.25)" strokeWidth="1" />
               </svg>
-              <p className="text-[9px] text-muted-foreground/70 mt-0.5">last ~2 min — fps trend</p>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { label: "Throughput", value: `${primary.processedPerMin}/min` },
+                { label: "Median frame", value: primary.p50Ms != null ? `${primary.p50Ms}ms` : "—" },
+                { label: "Slow tail P95", value: primary.p95Ms != null ? `${primary.p95Ms}ms` : "—" },
+                { label: "Engine", value: `${primary.backend} · ${primary.engine}` },
+              ].map((t) => (
+                <div key={t.label} className="rounded-lg border border-foreground/10 bg-foreground/[0.02] px-2.5 py-2">
+                  <p className="text-[9px] text-muted-foreground">{t.label}</p>
+                  <p className="truncate font-mono text-xs font-bold text-foreground/85 tab-nums">{t.value}</p>
+                </div>
+              ))}
             </div>
             {/* per-device breakdown */}
             {liveDevices.length > 1 && (
