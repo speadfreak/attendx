@@ -42,6 +42,10 @@ import {
   RotateCcw,
   ChevronDown,
   Fingerprint,
+  Search,
+  Radar,
+  Gauge,
+  Layers3,
 } from "lucide-react";
 
 /**
@@ -137,6 +141,10 @@ export default function FraudSignalsPage() {
   const [severity, setSeverity] = useState<FraudSignalSeverity | typeof ALL>(ALL);
 
   // ── decide dialog ──
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<"newest" | "score" | "severity">("severity");
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [decideTarget, setDecideTarget] = useState<{ signal: FraudSignal; action: DecideAction } | null>(null);
   const [decideNote, setDecideNote] = useState("");
   const [deciding, setDeciding] = useState(false);
@@ -170,6 +178,71 @@ export default function FraudSignalsPage() {
   );
 
   const summary = summaryQuery.data;
+
+  // ── threat model: one honest number for the whole campus ──
+  const openCount = summary?.byStatus?.open ?? 0;
+  const ackCount = summary?.byStatus?.acknowledged ?? 0;
+  const criticalOpen = summary?.openCritical ?? 0;
+  const threat =
+    criticalOpen > 0
+      ? { label: "CRITICAL", tone: "text-red-300", ring: "rgba(232,82,79,0.55)", hint: `${criticalOpen} critical signal${criticalOpen === 1 ? "" : "s"} still open — decide these first.` }
+      : openCount > 0
+        ? { label: "ELEVATED", tone: "text-amber-300", ring: "rgba(242,169,59,0.5)", hint: `${openCount} open signal${openCount === 1 ? "" : "s"} awaiting triage.` }
+        : ackCount > 0
+          ? { label: "WATCHING", tone: "text-cyan-300", ring: "rgba(45,212,191,0.45)", hint: "Everything open has been acknowledged — close them out." }
+          : { label: "CLEAR", tone: "text-emerald-300", ring: "rgba(52,211,153,0.45)", hint: "No open proxy-fraud signals. The radar keeps sweeping every scan." };
+
+  const kindRows = useMemo(() => {
+    const byKind = summary?.byKind ?? {};
+    const max = Math.max(1, ...Object.values(byKind));
+    return KINDS.map((k) => ({ kind: k, count: byKind[k] ?? 0, pct: ((byKind[k] ?? 0) / max) * 100 }))
+      .sort((a, b) => b.count - a.count);
+  }, [summary]);
+
+  const visibleSignals = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const sevRank: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+    const filtered = q
+      ? signals.filter((s) =>
+          [s.studentName ?? "", String(s.id), s.kind, s.detail ?? "", s.terminalId ?? "", s.gateId ?? ""]
+            .join(" ").toLowerCase().includes(q))
+      : [...signals];
+    if (sort === "score") filtered.sort((a, b) => b.score - a.score);
+    else if (sort === "severity")
+      filtered.sort((a, b) => (sevRank[a.severity] ?? 4) - (sevRank[b.severity] ?? 4) || b.score - a.score);
+    else filtered.sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+    return filtered;
+  }, [signals, search, sort]);
+
+  const toggleSelected = (id: number) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+
+  const bulkDecide = async (action: DecideAction) => {
+    const ids = [...selected];
+    if (!ids.length || bulkBusy) return;
+    setBulkBusy(true);
+    let ok = 0;
+    for (const id of ids) {
+      try {
+        await api.decideFraudSignal(id, { status: action, note: "Bulk triage from Fraud Radar" });
+        ok += 1;
+      } catch { /* counted below */ }
+    }
+    setBulkBusy(false);
+    setSelected(new Set());
+    toast({
+      title: `Bulk ${action}: ${ok}/${ids.length}`,
+      description: ok === ids.length ? "All selected signals updated." : "Some signals failed — refresh and retry the rest.",
+      variant: ok === ids.length ? "default" : "destructive",
+    });
+    void queryClient.invalidateQueries({ queryKey: ["fraud-signals"] });
+    void queryClient.invalidateQueries({ queryKey: ["fraud-summary"] });
+    void queryClient.invalidateQueries({ queryKey: ["fraud-summary-nav"] });
+  };
 
   const openDecide = (signal: FraudSignal, action: DecideAction) => {
     setDecideNote("");
@@ -215,6 +288,68 @@ export default function FraudSignalsPage() {
         <div className="gx-page-header">
           <SectionTitle className="gx-title-gradient" sub="Proxy-fraud signals — triage & decide">Fraud radar</SectionTitle>
         </div>
+
+        {/* ── Threat hero: radar sweep + campus threat level ── */}
+        <GlowCard variant="gradient" className="p-4 sm:p-5">
+          <div className="flex flex-col md:flex-row md:items-center gap-5">
+            <div className="relative mx-auto md:mx-0 h-32 w-32 shrink-0" aria-hidden="true">
+              <div className="absolute inset-0 rounded-full border" style={{ borderColor: threat.ring }} />
+              <div className="absolute inset-[18%] rounded-full border border-foreground/10" />
+              <div className="absolute inset-[36%] rounded-full border border-foreground/10" />
+              <div
+                className="absolute inset-0 rounded-full motion-reduce:hidden"
+                style={{
+                  background: `conic-gradient(from 0deg, ${threat.ring} 0deg, transparent 70deg, transparent 360deg)`,
+                  animation: "spin 5s linear infinite",
+                  maskImage: "radial-gradient(circle, black 0%, black 68%, transparent 70%)",
+                  WebkitMaskImage: "radial-gradient(circle, black 0%, black 68%, transparent 70%)",
+                }}
+              />
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <Radar size={18} className={threat.tone} />
+                <span className={`text-sm font-black tracking-widest ${threat.tone}`}>{threat.label}</span>
+                <span className="text-[9px] text-foreground/35">campus threat</span>
+              </div>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-foreground/85 flex items-center gap-2">
+                <Gauge size={14} className={threat.tone} /> {threat.hint}
+              </p>
+              <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                {[
+                  { label: "Open", value: openCount, tone: "text-red-300" },
+                  { label: "Critical open", value: criticalOpen, tone: "text-red-300" },
+                  { label: "Acknowledged", value: ackCount, tone: "text-amber-300" },
+                  { label: "Resolved", value: summary?.byStatus?.resolved ?? 0, tone: "text-emerald-300" },
+                ].map((t) => (
+                  <div key={t.label} className="rounded-xl border border-foreground/10 bg-foreground/[0.02] px-2 py-2.5">
+                    <p className={`text-xl font-black font-mono ${t.tone}`}>{t.value}</p>
+                    <p className="text-[9px] text-foreground/35">{t.label}</p>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 space-y-1.5">
+                {kindRows.filter((r) => r.count > 0).map((r) => (
+                  <button
+                    key={r.kind}
+                    type="button"
+                    onClick={() => setKind(kind === r.kind ? ALL : r.kind)}
+                    className="flex w-full items-center gap-2 text-left group"
+                    title={`Filter to ${KIND_META[r.kind].label}`}
+                  >
+                    <span className="w-32 shrink-0 truncate text-[10px] text-foreground/45 group-hover:text-foreground/80">
+                      {KIND_META[r.kind].label}
+                    </span>
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                      <span className="block h-full rounded-full bg-amber-500/70" style={{ width: `${r.pct}%` }} />
+                    </span>
+                    <span className="w-8 shrink-0 text-right font-mono text-[10px] text-foreground/40">{r.count}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </GlowCard>
 
         {/* ── Summary chips ─────────────────────────────── */}
         <div className="flex flex-wrap items-center gap-2">
@@ -296,8 +431,35 @@ export default function FraudSignalsPage() {
               <RotateCcw size={13} className="mr-1.5" /> Reset
             </Button>
 
+            <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
+              <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground/30" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search student, #id, gate, terminal…"
+                className="h-11 w-full rounded-lg border border-foreground/10 bg-muted pl-9 pr-3 text-xs text-foreground/80 focus:outline-none focus:border-amber-500/45"
+                aria-label="Search fraud signals"
+              />
+            </div>
+            <Select value={sort} onValueChange={(v) => setSort(v as typeof sort)}>
+              <SelectTrigger className="h-11 w-[160px] text-xs bg-muted border-foreground/10" aria-label="Sort signals">
+                <SelectValue placeholder="Sort" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="severity">Severity first</SelectItem>
+                <SelectItem value="score">Highest score</SelectItem>
+                <SelectItem value="newest">Newest first</SelectItem>
+              </SelectContent>
+            </Select>
+            <button
+              type="button"
+              onClick={() => { setStatus("open"); setSeverity("critical"); }}
+              className="min-h-11 rounded-lg border border-red-500/30 bg-red-500/10 px-3 text-xs font-semibold text-red-300 hover:bg-red-500/20"
+            >
+              Critical open
+            </button>
             <span className="ml-auto text-[10px] font-mono text-foreground/25 hidden sm:block">
-              {signals.length} shown
+              {visibleSignals.length} shown
             </span>
           </div>
         </GlowCard>
@@ -313,7 +475,7 @@ export default function FraudSignalsPage() {
               hint={(listQuery.error as Error).message}
             />
           </GlowCard>
-        ) : signals.length === 0 ? (
+        ) : visibleSignals.length === 0 ? (
           <GlowCard variant="gradient" className="gx-empty-tint p-6">
             <GlowEmpty
               icon={<ShieldCheck size={26} />}
@@ -327,7 +489,28 @@ export default function FraudSignalsPage() {
           </GlowCard>
         ) : (
           <div className="space-y-3">
-            {signals.map((s) => {
+            {selected.size > 0 && (
+              <div className="sticky top-2 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/30 bg-background/90 px-3 py-2 backdrop-blur">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-200">
+                  <Layers3 size={13} /> {selected.size} selected
+                </span>
+                {(["acknowledged", "resolved", "dismissed"] as const).map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => void bulkDecide(a)}
+                    className="min-h-9 rounded-lg border border-foreground/15 bg-foreground/[0.04] px-3 text-[11px] font-semibold text-foreground/75 hover:bg-foreground/10 disabled:opacity-40"
+                  >
+                    {bulkBusy ? "Working…" : a === "acknowledged" ? "Acknowledge all" : a === "resolved" ? "Resolve all" : "Dismiss all"}
+                  </button>
+                ))}
+                <button type="button" onClick={() => setSelected(new Set())} className="ml-auto text-[11px] text-foreground/40 hover:text-foreground/80">
+                  Clear
+                </button>
+              </div>
+            )}
+            {visibleSignals.map((s) => {
               const sev = (SEVERITY_KEYS as readonly string[]).includes(s.severity)
                 ? (s.severity as FraudSignalSeverity)
                 : "low";
@@ -342,6 +525,15 @@ export default function FraudSignalsPage() {
                 <GlowCard key={s.id} variant="gradient" className="gx-glow-hover p-4 sm:p-5">
                   {/* header row */}
                   <div className="flex items-start gap-3">
+                    {actionable(s) && (
+                      <input
+                        type="checkbox"
+                        checked={selected.has(s.id)}
+                        onChange={() => toggleSelected(s.id)}
+                        className="mt-2.5 h-4 w-4 shrink-0 accent-amber-500"
+                        aria-label={`Select signal ${s.id} for bulk triage`}
+                      />
+                    )}
                     <div
                       className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                       style={{

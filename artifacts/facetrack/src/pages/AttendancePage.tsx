@@ -19,6 +19,7 @@ import {
   Camera, ScanFace, QrCode, Keyboard, Loader2, CheckCircle2, XCircle, AlertTriangle,
   Clock, Brain, Activity, Gauge, Layers, RefreshCw, Zap, Video, MapPin, SwitchCamera,
   Radio, Smartphone, Wifi, WifiOff, BatteryMedium, MessageSquare,
+  Search, Users, TrendingUp, MonitorSmartphone,
 } from "lucide-react";
 import { format } from "date-fns";
 import {
@@ -545,6 +546,32 @@ export default function AttendancePage() {
   const [manualStudentId, setManualStudentId] = useState("");
   const [manualStatus, setManualStatus] = useState("present");
   const [muted, setMutedState] = useState(isMuted());
+  const [streamSearch, setStreamSearch] = useState("");
+  const [streamFilter, setStreamFilter] = useState<"all" | "present" | "late" | "absent">("all");
+  const [clock, setClock] = useState("");
+
+  useEffect(() => {
+    const tick = () =>
+      setClock(new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Africa/Addis_Ababa", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+      }).format(new Date()));
+    tick();
+    const t = window.setInterval(tick, 1000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  // Operator shortcuts: 1 Face · 2 QR · 3 Manual (never while typing).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      if (e.key === "1") setTab("face");
+      else if (e.key === "2") setTab("qr");
+      else if (e.key === "3") setTab("manual");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const processingRef = useRef<Record<string, boolean>>({});
   const qrScannerRef = useRef<Html5Qrcode | null>(null);
@@ -756,6 +783,25 @@ export default function AttendancePage() {
   const totalFps = Object.values(gridStat).reduce((acc, s) => acc + s.fps, 0);
   const totalFrames = Object.values(gridStat).reduce((acc, s) => acc + s.frames, 0);
 
+  const kpis = (() => {
+    const rows = todayAttendance ?? [];
+    const tenMinAgo = Date.now() - 10 * 60_000;
+    return {
+      total: rows.length,
+      present: rows.filter((r) => r.status === "present").length,
+      late: rows.filter((r) => r.status === "late").length,
+      absent: rows.filter((r) => r.status === "absent").length,
+      last10: rows.filter((r) => +new Date(r.markedAt) >= tenMinAgo).length,
+    };
+  })();
+
+  const visibleStream = (todayAttendance ?? []).filter((log) => {
+    if (streamFilter !== "all" && log.status !== streamFilter) return false;
+    const q = streamSearch.trim().toLowerCase();
+    if (!q) return true;
+    return [log.studentName, log.classroomName ?? "", log.method, log.status].join(" ").toLowerCase().includes(q);
+  });
+
   const modelStatusBadge = () => {
     if (modelStatus === "ready") return <span className="text-[10px] st-green flex items-center gap-1"><Brain className="w-3 h-3" />AI ready</span>;
     if (modelStatus === "loading") return <span className="text-[10px] st-amber flex items-center gap-1 animate-pulse"><Loader2 className="w-3 h-3 animate-spin" /> LOADING AI…</span>;
@@ -777,6 +823,11 @@ export default function AttendancePage() {
             {/* Phase 9 Section 5: real route-based navigation between the
                 two scan surfaces — browser back/forward and direct links
                 work. Prominent 44px touch targets, impossible to miss. */}
+            <span className="flex items-center gap-2 rounded-xl border border-foreground/10 bg-foreground/[0.03] px-3 py-2">
+              <span className="font-mono text-sm font-bold text-foreground/80">{clock || "--:--:--"}</span>
+              <span className="text-[9px] text-foreground/35">EAT</span>
+              {modelStatusBadge()}
+            </span>
             <button
               type="button"
               onClick={() => navigate("/camera-node")}
@@ -825,32 +876,51 @@ export default function AttendancePage() {
           )}
         </div>
 
-        <GateNodesStrip />
+        {/* ── KPI command strip: the whole gate at a glance ── */}
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          {[
+            { label: "Recorded today", value: kpis.total, sub: selectedClassroomId === "all" ? "all classrooms" : "selected classroom", icon: Users, tone: "text-purple-300" },
+            { label: "Present", value: kpis.present, sub: kpis.total ? `${Math.round((kpis.present / kpis.total) * 100)}% of records` : "—", icon: CheckCircle2, tone: "text-emerald-300" },
+            { label: "Late", value: kpis.late, sub: "needs follow-up", icon: Clock, tone: "text-amber-300" },
+            { label: "Absent", value: kpis.absent, sub: "escalation watching", icon: XCircle, tone: "text-red-300" },
+            { label: "Last 10 minutes", value: kpis.last10, sub: kpis.last10 ? `≈ ${(kpis.last10 / 10).toFixed(1)}/min at the gate` : "gate quiet", icon: TrendingUp, tone: "text-cyan-300" },
+            { label: "Active cameras", value: activeCams.length, sub: `${totalFps.toFixed(1)} FPS · ${totalFrames} frames`, icon: MonitorSmartphone, tone: "text-fuchsia-300" },
+          ].map((t) => (
+            <GlowCard key={t.label} variant="gradient" className="p-3.5">
+              <p className="flex items-center gap-1.5 text-[10px] text-foreground/40"><t.icon size={11} className={t.tone} /> {t.label}</p>
+              <p className={`mt-1 text-2xl font-black font-mono ${t.tone}`}>{t.value}</p>
+              <p className="truncate text-[10px] text-foreground/35">{t.sub}</p>
+            </GlowCard>
+          ))}
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* LEFT: tabs + camera grid */}
           <div className="lg:col-span-8 flex flex-col gap-3">
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-foreground/5 border border-foreground/10 w-fit">
+            <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Scan mode">
               {([
-                { id: "face", label: "Face", icon: ScanFace },
-                { id: "qr", label: "QR", icon: QrCode },
-                { id: "manual", label: "Manual", icon: Keyboard },
+                { id: "face", label: "Face AI", desc: "Live multi-camera recognition", icon: ScanFace, keyHint: "1" },
+                { id: "qr", label: "QR Badge", desc: "Signed badge terminal scan", icon: QrCode, keyHint: "2" },
+                { id: "manual", label: "Manual", desc: "Operator entry, fully audited", icon: Keyboard, keyHint: "3" },
               ] as const).map((t) => (
                 <button
                   key={t.id}
+                  role="tab"
+                  aria-selected={tab === t.id}
                   onClick={() => setTab(t.id)}
-                  className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-medium transition-all ${
-                    tab === t.id ? "gx-nav-pill text-purple-200" : "text-foreground/40 hover:text-foreground/70"
+                  className={`rounded-xl border px-3.5 py-3 text-left transition-all ${
+                    tab === t.id
+                      ? "gx-nav-pill border-purple-400/40 text-purple-100 shadow-lg shadow-purple-500/10"
+                      : "border-foreground/10 bg-foreground/[0.03] text-foreground/45 hover:border-foreground/20 hover:text-foreground/75"
                   }`}
                 >
-                  <t.icon size={13} /> {t.label}
+                  <span className="flex items-center gap-2 text-sm font-bold">
+                    <t.icon size={16} /> {t.label}
+                    <kbd className="ml-auto rounded border border-foreground/15 px-1.5 py-0.5 font-mono text-[9px] opacity-60">{t.keyHint}</kbd>
+                  </span>
+                  <span className="mt-1 hidden text-[10px] opacity-70 sm:block">{t.desc}</span>
                 </button>
               ))}
-              <div className="ml-2 px-3 py-1.5 rounded-lg bg-muted border border-foreground/10 flex items-center gap-2">
-                <Activity size={11} className="text-emerald-400" />
-                <span className="text-[10px] font-mono text-emerald-300">{totalFps.toFixed(1)} FPS</span>
-                <span className="text-[10px] font-mono text-foreground/30">· {totalFrames} frames</span>
-              </div>
             </div>
 
             {/* ── FACE TAB ── */}
@@ -859,7 +929,7 @@ export default function AttendancePage() {
                 {/* camera controls */}
                 <GlowCard variant="gradient" className="p-3 flex flex-wrap items-center gap-2">
                   <Layers size={13} className="text-purple-400" />
-                  <span className="text-[10px] text-foreground/35">cameras</span>
+                  <span className="text-[10px] font-semibold text-foreground/45">CAMERAS</span>
                   <button
                     onClick={() => { primeAudio(); toggleCam("default"); }}
                     className={`st-badge ${activeCams.includes("default") ? "st-badge-purple" : "st-badge-slate"}`}
@@ -889,6 +959,7 @@ export default function AttendancePage() {
                     <RefreshCw size={10} />
                   </button>
                   <div className="ml-auto flex items-center gap-2">
+                    <span className="text-[10px] font-semibold text-foreground/45">ENGINE</span>
                     <button
                       onClick={() => { primeAudio(); setAutoMode(true); }}
                       className={`st-badge ${autoMode ? "st-badge-green" : "st-badge-slate"}`}
@@ -1090,6 +1161,35 @@ export default function AttendancePage() {
                   {todayAttendance?.length ?? 0} REC
                 </Badge>
               </div>
+              <div className="mb-3 space-y-2 shrink-0">
+                <div className="relative">
+                  <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground/30" />
+                  <input
+                    value={streamSearch}
+                    onChange={(e) => setStreamSearch(e.target.value)}
+                    placeholder="Search today's stream…"
+                    className="h-10 w-full rounded-lg border border-foreground/10 bg-muted pl-9 pr-3 text-xs text-foreground/80 focus:outline-none focus:border-purple-500/45"
+                    aria-label="Search today's attendance stream"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {([
+                    { id: "all", label: `All ${kpis.total}` },
+                    { id: "present", label: `Present ${kpis.present}` },
+                    { id: "late", label: `Late ${kpis.late}` },
+                    { id: "absent", label: `Absent ${kpis.absent}` },
+                  ] as const).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setStreamFilter(f.id)}
+                      className={`rounded-lg border px-2.5 py-1.5 text-[10px] font-semibold transition-all ${streamFilter === f.id ? "border-purple-400/40 bg-purple-500/15 text-purple-200" : "border-foreground/10 bg-foreground/[0.03] text-foreground/45 hover:text-foreground/75"}`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="flex-1 overflow-hidden flex flex-col gap-2">
                 <LiveEventTicker />
                 {attendanceLoading ? (
@@ -1108,11 +1208,15 @@ export default function AttendancePage() {
                       Retry
                     </button>
                   </div>
-                ) : !todayAttendance?.length ? (
-                  <GlowEmpty icon={<Clock size={22} />} title="No records yet" hint="Start scanning to populate the feed." />
+                ) : !visibleStream.length ? (
+                  <GlowEmpty
+                    icon={<Clock size={22} />}
+                    title={todayAttendance?.length ? "Nothing matches this filter" : "No records yet"}
+                    hint={todayAttendance?.length ? "Clear the search or pick another status." : "Start scanning to populate the feed."}
+                  />
                 ) : (
                   <div className="overflow-y-auto h-full pr-1 space-y-1.5">
-                    {todayAttendance.map((log) => (
+                    {visibleStream.map((log) => (
                       <motion.div
                         initial={{ opacity: 0, x: -8 }}
                         animate={{ opacity: 1, x: 0 }}
@@ -1146,6 +1250,9 @@ export default function AttendancePage() {
                 </p>
               )}
             </GlowCard>
+            <div className="mt-4">
+              <GateNodesStrip />
+            </div>
           </div>
         </div>
       </div>

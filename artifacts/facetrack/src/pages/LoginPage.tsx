@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { AuroraBackground, GradientButton, GradientCard } from "@/components/gx/Primitives";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { BellRing, Lock, Mail, MapPin, RefreshCw, ScanFace, ShieldCheck, WifiOff, Zap } from "lucide-react";
+import { BellRing, CheckCircle2, Eye, EyeOff, Languages, Lock, Mail, MapPin, Radio, RefreshCw, ScanFace, ShieldCheck, WifiOff, Zap } from "lucide-react";
 import {
   motion,
   useAnimationControls,
@@ -31,6 +31,16 @@ const FEATURES = [
     title: "Instant parent alerts",
     desc: "Parent SMS after every arrival, with separate late and absent alerts.",
   },
+  {
+    icon: Radio,
+    title: "Berhan Gate — ብርሃን",
+    desc: "Uno + Pi Proof-of-Crossing with a hash-chained offline ledger. The gate keeps working through blackouts and syncs exactly once.",
+  },
+  {
+    icon: Languages,
+    title: "Four-language parent SMS",
+    desc: "Amharic, Afaan Oromoo, Tigrinya and English — alerts families actually understand.",
+  },
 ] as const;
 
 /* Decorative trust strip — replaces the old demo-credentials footer. */
@@ -43,8 +53,14 @@ const TRUST = [
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => {
+    try { return localStorage.getItem("attendx_login_email") ?? ""; } catch { return ""; }
+  });
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
+  const [inlineError, setInlineError] = useState<string | null>(null);
+  const [addisTime, setAddisTime] = useState("");
   const { login } = useAuth();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -56,6 +72,8 @@ export default function LoginPage() {
   const loginMutation = useLogin({
     mutation: {
       onSuccess: (data) => {
+        try { localStorage.setItem("attendx_login_email", email.trim()); } catch { /* private mode */ }
+        setInlineError(null);
         setSigningIn(true);
         redirectTimer.current = window.setTimeout(() => {
           login(data.token);
@@ -69,6 +87,7 @@ export default function LoginPage() {
             transition: { duration: 0.5, ease: "easeOut" },
           });
         }
+        setInlineError(error.message || "Invalid credentials — check your identity and authorization key.");
         toast({ title: "Access Denied", description: error.message || "Invalid credentials", variant: "destructive" });
       }
     }
@@ -78,6 +97,20 @@ export default function LoginPage() {
     return () => {
       if (redirectTimer.current !== null) window.clearTimeout(redirectTimer.current);
     };
+  }, []);
+
+  // Live Addis Ababa clock — the gate runs on Ethiopian school time.
+  useEffect(() => {
+    const tick = () =>
+      setAddisTime(
+        new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Africa/Addis_Ababa",
+          hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+        }).format(new Date()),
+      );
+    tick();
+    const t = window.setInterval(tick, 1000);
+    return () => window.clearInterval(t);
   }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -208,6 +241,11 @@ export default function LoginPage() {
                   </p>
                 </div>
                 <span className="st-badge st-badge-purple">AI Live</span>
+                {addisTime && (
+                  <span className="st-badge st-badge-slate font-mono" title="Addis Ababa time">
+                    {addisTime} EAT
+                  </span>
+                )}
               </div>
             </motion.div>
           </motion.div>
@@ -282,6 +320,15 @@ export default function LoginPage() {
                     }}
                   >
                     <form onSubmit={handleSubmit} className="space-y-5 p-7 sm:p-8" aria-busy={busy}>
+                      {signingIn ? (
+                        <p className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-semibold text-emerald-200" role="status">
+                          <CheckCircle2 className="h-4 w-4 shrink-0" /> Identity verified — opening the command center…
+                        </p>
+                      ) : inlineError ? (
+                        <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-red-200" role="alert">
+                          {inlineError}
+                        </p>
+                      ) : null}
                       <div className="group space-y-2">
                         <Label htmlFor="email" className="text-[11px] font-medium text-violet-200/70 transition-colors group-focus-within:text-fuchsia-200/90">
                           Identity
@@ -291,10 +338,11 @@ export default function LoginPage() {
                           <Input
                             id="email"
                             type="email"
+                            autoFocus={!email}
                             autoComplete="username"
                             placeholder="you@school.edu"
                             value={email}
-                            onChange={(e) => setEmail(e.target.value)}
+                            onChange={(e) => { setEmail(e.target.value); setInlineError(null); }}
                             className="gx-focus-ring h-11 rounded-xl border-foreground/10 bg-foreground/[0.04] pl-10 text-foreground placeholder:text-muted-foreground/70 transition-colors duration-200 hover:border-foreground/20 focus-visible:border-fuchsia-400/50 focus-visible:bg-foreground/[0.07] focus-visible:ring-0"
                           />
                         </div>
@@ -308,14 +356,31 @@ export default function LoginPage() {
                           <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fuchsia-300/50 transition-colors group-focus-within:text-fuchsia-300" aria-hidden="true" />
                           <Input
                             id="password"
-                            type="password"
+                            type={showPassword ? "text" : "password"}
                             autoComplete="current-password"
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            className="gx-focus-ring h-11 rounded-xl border-foreground/10 bg-foreground/[0.04] pl-10 text-foreground placeholder:text-muted-foreground/70 transition-colors duration-200 hover:border-foreground/20 focus-visible:border-fuchsia-400/50 focus-visible:bg-foreground/[0.07] focus-visible:ring-0"
+                            onChange={(e) => { setPassword(e.target.value); setInlineError(null); }}
+                            onKeyDown={(e) => setCapsLock(e.getModifierState?.("CapsLock") ?? false)}
+                            onKeyUp={(e) => setCapsLock(e.getModifierState?.("CapsLock") ?? false)}
+                            className="gx-focus-ring h-11 rounded-xl border-foreground/10 bg-foreground/[0.04] pl-10 pr-11 text-foreground placeholder:text-muted-foreground/70 transition-colors duration-200 hover:border-foreground/20 focus-visible:border-fuchsia-400/50 focus-visible:bg-foreground/[0.07] focus-visible:ring-0"
                           />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword((v) => !v)}
+                            className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-foreground/40 transition-colors hover:bg-foreground/5 hover:text-foreground/80"
+                            aria-label={showPassword ? "Hide authorization key" : "Show authorization key"}
+                            tabIndex={-1}
+                          >
+                            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          </button>
                         </div>
                       </div>
+
+                      {capsLock && (
+                        <p className="text-[11px] font-semibold text-amber-300" role="status">
+                          Caps Lock is on — authorization keys are case-sensitive.
+                        </p>
+                      )}
 
                       <GradientButton
                         type="submit"
